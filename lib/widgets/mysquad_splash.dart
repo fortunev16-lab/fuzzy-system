@@ -661,7 +661,7 @@ class CrescentMoonPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Widget for Center Leader Mascot "Tealo" (~190x230, Chubby Egg/Blob)
+/// Widget for Center Leader Mascot "Tealo" - Perfectly Round Teal Mascot
 class MascotTealoWidget extends StatelessWidget {
   final double width;
   final double height;
@@ -694,184 +694,96 @@ class MascotTealoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
+    final double centerY = h * 0.52;
 
     // 1. Black 30% Elliptical Ground Shadow
     final shadowPaint = Paint()..color = Colors.black.withValues(alpha: 0.30);
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.50, h * 0.96),
-        width: w * 0.76,
-        height: 18,
+        center: Offset(w * 0.50, h * 0.92),
+        width: w * 0.65,
+        height: 16,
       ),
       shadowPaint,
     );
 
-    // 2. Stubby Teal #14B8A6 Arms (attached to left & right lower sides)
-    final armPaint = Paint()
-      ..color = const Color(0xFF14B8A6)
-      ..style = PaintingStyle.fill;
-
-    // Left arm nub
-    canvas.save();
-    canvas.translate(w * 0.11, h * 0.55);
-    canvas.rotate(-0.35);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 34, height: 22),
-        const Radius.circular(11),
-      ),
-      armPaint,
-    );
-    canvas.restore();
-
-    // Right arm nub
-    canvas.save();
-    canvas.translate(w * 0.89, h * 0.55);
-    canvas.rotate(0.35);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 34, height: 22),
-        const Radius.circular(11),
-      ),
-      armPaint,
-    );
-    canvas.restore();
-
-    // 3. Chubby Egg Body Radial Gradient (#9FF5E6 -> #2DD4BF -> #0B8F86)
-    // Body starts at top Y=0.18, height=0.74, width=0.82
-    final bodyRect = Rect.fromLTWH(w * 0.09, h * 0.18, w * 0.82, h * 0.74);
+    // 2. Perfect Circle Body with Gradient (#5EEAD4 -> #2DD4BF -> #14B8A6)
+    final double bodyRadius = w * 0.42;
+    final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-0.35, -0.40),
-        radius: 0.85,
+      ..shader = RadialGradient(
+        center: const Alignment(-0.3, -0.3),
+        radius: 0.8,
         colors: [
-          Color(0xFF9FF5E6),
-          Color(0xFF2DD4BF),
-          Color(0xFF0B8F86),
+          const Color(0xFF5EEAD4),
+          const Color(0xFF2DD4BF),
+          const Color(0xFF14B8A6),
         ],
-        stops: [0.0, 0.55, 1.0],
-      ).createShader(bodyRect);
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
-    final RRect bodyRRect = RRect.fromRectAndRadius(
-      bodyRect,
-      Radius.circular(w * 0.38),
-    );
-    canvas.drawRRect(bodyRRect, bodyPaint);
+    canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
 
-    // 4. Glossy White Highlight Arc at 45% Opacity (top-left of head)
-    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.45);
+    // 3. Glossy White Highlight (top-left shine)
+    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.5);
     canvas.save();
-    canvas.translate(w * 0.28, h * 0.29);
-    canvas.rotate(-0.45);
+    canvas.translate(w * 0.33, centerY - bodyRadius * 0.35);
+    canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: w * 0.32, height: h * 0.12),
+      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.65, height: bodyRadius * 0.25),
       highlightPaint,
     );
     canvas.restore();
 
-    // 5. Pink Beanie Cap (Sits ON TOP of head) + Cyan Rim + Yellow Pom-Pom
-    // Beanie dome extends from Y=0.07 to Y=0.24 across head top
-    final Path beanieDome = Path()
-      ..moveTo(w * 0.22, h * 0.23)
-      ..quadraticBezierTo(w * 0.50, h * 0.05, w * 0.78, h * 0.23)
-      ..quadraticBezierTo(w * 0.50, h * 0.27, w * 0.22, h * 0.23)
-      ..close();
+    // 4. Yellow Antenna Ball on Top
+    final antennaPaint = Paint()..color = const Color(0xFFFFD23F);
+    canvas.drawCircle(Offset(w * 0.50, centerY - bodyRadius - 8), 9.0, antennaPaint);
+    final antennaShine = Paint()..color = Colors.white.withValues(alpha: 0.6);
+    canvas.drawCircle(Offset(w * 0.48, centerY - bodyRadius - 10), 3.5, antennaShine);
 
-    final beanieRect = Rect.fromLTWH(w * 0.20, h * 0.05, w * 0.60, h * 0.22);
-    final beaniePaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFFFF7A9C), Color(0xFFE0305F)],
-      ).createShader(beanieRect);
-
-    canvas.drawPath(beanieDome, beaniePaint);
-
-    // Beanie Cyan/Teal Curved Rim Band (#5EEAD4)
-    final rimPaint = Paint()
-      ..color = const Color(0xFF5EEAD4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5.0
-      ..strokeCap = StrokeCap.round;
-    final Path rimPath = Path()
-      ..moveTo(w * 0.22, h * 0.23)
-      ..quadraticBezierTo(w * 0.50, h * 0.27, w * 0.78, h * 0.23);
-    canvas.drawPath(rimPath, rimPaint);
-
-    // Yellow Pom-Pom ball sitting on top apex of beanie
-    final pomPaint = Paint()..color = const Color(0xFFFFD23F);
-    canvas.drawCircle(Offset(w * 0.50, h * 0.06), 13.0, pomPaint);
-    final pomShine = Paint()..color = Colors.white.withValues(alpha: 0.60);
-    canvas.drawCircle(Offset(w * 0.46, h * 0.04), 4.0, pomShine);
-
-    // 6. Large Warm Eyes (Radius 20, Navy #1A1440 Pupil, 2 White Highlights)
-    final double eyeCenterY = h * 0.45;
-    final double leftEyeX = w * 0.37;
-    final double rightEyeX = w * 0.63;
+    // 5. Large Adorable Eyes (White with dark pupils)
+    final double eyeY = centerY - bodyRadius * 0.08;
+    final double eyeSpacing = bodyRadius * 0.42;
 
     _drawMascotEye(
       canvas,
-      center: Offset(leftEyeX, eyeCenterY),
-      eyeRadius: 20.0,
-      pupilRadius: 11.5,
+      center: Offset(w * 0.50 - eyeSpacing, eyeY),
+      eyeRadius: 16.0,
+      pupilRadius: 9.0,
       blinkProgress: blinkProgress,
     );
 
     _drawMascotEye(
       canvas,
-      center: Offset(rightEyeX, eyeCenterY),
-      eyeRadius: 20.0,
-      pupilRadius: 11.5,
+      center: Offset(w * 0.50 + eyeSpacing, eyeY),
+      eyeRadius: 16.0,
+      pupilRadius: 9.0,
       blinkProgress: blinkProgress,
     );
 
-    // 7. Blush Cheeks (#FF9DB5 at 60%, horizontal pill RRect)
-    final blushPaint = Paint()..color = const Color(0xFFFF9DB5).withValues(alpha: 0.60);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(w * 0.23, h * 0.53), width: 30, height: 13),
-        const Radius.circular(6.5),
-      ),
-      blushPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(w * 0.77, h * 0.53), width: 30, height: 13),
-        const Radius.circular(6.5),
-      ),
-      blushPaint,
-    );
+    // 6. Pink Blush Cheeks (circular)
+    final blushPaint = Paint()..color = const Color(0xFFFF9DB5).withValues(alpha: 0.65);
+    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.65, centerY + bodyRadius * 0.15), 8.0, blushPaint);
+    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.65, centerY + bodyRadius * 0.15), 8.0, blushPaint);
 
-    // 8. Smile (#0B3B3A, Stroke 4.5, Tiny Pink Tongue)
-    final Path mouthPath = Path()
-      ..moveTo(w * 0.42, h * 0.52)
-      ..quadraticBezierTo(w * 0.50, h * 0.61, w * 0.58, h * 0.52);
-
-    // Tiny pink tongue inside mouth
-    canvas.save();
-    canvas.clipPath(mouthPath);
-    final tonguePaint = Paint()..color = const Color(0xFFFF7A9C);
-    canvas.drawCircle(Offset(w * 0.50, h * 0.56), 7.5, tonguePaint);
-    canvas.restore();
-
+    // 7. Happy Smile
     final mouthPaint = Paint()
-      ..color = const Color(0xFF0B3B3A)
+      ..color = const Color(0xFF0B6B64)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.5
+      ..strokeWidth = 4.0
       ..strokeCap = StrokeCap.round;
+    final Path mouthPath = Path()
+      ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.12)
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.32, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.12);
     canvas.drawPath(mouthPath, mouthPaint);
-
-    // 9. Two Small White 4-Point Sparkle Stars
-    _drawSparkleStar(canvas, center: Offset(w * 0.10, h * 0.14), outerRadius: 9, innerRadius: 2.5);
-    _drawSparkleStar(canvas, center: Offset(w * 0.90, h * 0.10), outerRadius: 11, innerRadius: 3.0);
   }
 
   @override
   bool shouldRepaint(MascotTealoPainter oldDelegate) => oldDelegate.blinkProgress != blinkProgress;
 }
 
-/// Widget for Left Mascot "Berry" (~116 wide, round)
+/// Widget for Left Mascot "Berry" - Perfectly Round Coral/Pink Mascot
 class MascotBerryWidget extends StatelessWidget {
   final double width;
   final double height;
@@ -904,92 +816,77 @@ class MascotBerryPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
+    final double centerY = h * 0.54;
 
     // 1. Black 30% Elliptical Ground Shadow
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.94), width: w * 0.80, height: 14),
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.92), width: w * 0.72, height: 14),
       Paint()..color = Colors.black.withValues(alpha: 0.30),
     );
 
-    // 2. Teal #5EEAD4 Loop Handle on top & Side Nubs
-    final handlePaint = Paint()
-      ..color = const Color(0xFF5EEAD4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.0
-      ..strokeCap = StrokeCap.round;
-
-    final Path handlePath = Path()
-      ..moveTo(w * 0.42, h * 0.18)
-      ..cubicTo(w * 0.42, h * 0.02, w * 0.58, h * 0.02, w * 0.58, h * 0.18);
-    canvas.drawPath(handlePath, handlePaint);
-
-    // Side nubs
-    final nubPaint = Paint()..color = const Color(0xFFFF5A82);
-    canvas.drawCircle(Offset(w * 0.08, h * 0.55), 8.0, nubPaint);
-    canvas.drawCircle(Offset(w * 0.92, h * 0.55), 8.0, nubPaint);
-
-    // 3. Body Gradient (#FF9DB5 -> #FF5A82 -> #D9345F)
-    final bodyRect = Rect.fromCenter(
-      center: Offset(w * 0.50, h * 0.54),
-      width: w * 0.84,
-      height: w * 0.84,
-    );
+    // 2. Perfect Circle Body with Gradient (#FF9DB5 -> #FF6B8A -> #E8445A)
+    final double bodyRadius = w * 0.40;
+    final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-0.30, -0.35),
-        radius: 0.85,
+      ..shader = RadialGradient(
+        center: const Alignment(-0.3, -0.3),
+        radius: 0.8,
         colors: [
-          Color(0xFFFF9DB5),
-          Color(0xFFFF5A82),
-          Color(0xFFD9345F),
+          const Color(0xFFFF9DB5),
+          const Color(0xFFFF6B8A),
+          const Color(0xFFE8445A),
         ],
-        stops: [0.0, 0.55, 1.0],
-      ).createShader(bodyRect);
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
-    canvas.drawOval(bodyRect, bodyPaint);
+    canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
 
-    // 4. Glossy White Highlight Ellipse at 45% opacity
-    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.45);
+    // 3. Glossy White Highlight (top-left shine)
+    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.5);
     canvas.save();
-    canvas.translate(w * 0.34, h * 0.32);
-    canvas.rotate(-0.45);
+    canvas.translate(w * 0.32, centerY - bodyRadius * 0.35);
+    canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: w * 0.28, height: h * 0.12),
+      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.60, height: bodyRadius * 0.22),
       highlightPaint,
     );
     canvas.restore();
 
-    // 5. Eyes
-    final double eyeY = h * 0.50;
+    // 4. Large Adorable Eyes
+    final double eyeY = centerY - bodyRadius * 0.08;
+    final double eyeSpacing = bodyRadius * 0.45;
+
     _drawMascotEye(
       canvas,
-      center: Offset(w * 0.35, eyeY),
-      eyeRadius: 13.0,
-      pupilRadius: 7.5,
-      blinkProgress: blinkProgress,
-    );
-    _drawMascotEye(
-      canvas,
-      center: Offset(w * 0.65, eyeY),
+      center: Offset(w * 0.50 - eyeSpacing, eyeY),
       eyeRadius: 13.0,
       pupilRadius: 7.5,
       blinkProgress: blinkProgress,
     );
 
-    // 6. Pink Blush & Dark Smile
-    final blushPaint = Paint()..color = const Color(0xFFFF9DB5).withValues(alpha: 0.55);
-    canvas.drawCircle(Offset(w * 0.22, h * 0.58), 6.5, blushPaint);
-    canvas.drawCircle(Offset(w * 0.78, h * 0.58), 6.5, blushPaint);
+    _drawMascotEye(
+      canvas,
+      center: Offset(w * 0.50 + eyeSpacing, eyeY),
+      eyeRadius: 13.0,
+      pupilRadius: 7.5,
+      blinkProgress: blinkProgress,
+    );
 
+    // 5. Pink Blush Cheeks (circular)
+    final blushPaint = Paint()..color = const Color(0xFFFF5A82).withValues(alpha: 0.6);
+    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.5, blushPaint);
+    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.5, blushPaint);
+
+    // 6. Happy Smile
     final mouthPaint = Paint()
-      ..color = const Color(0xFF1A1440)
+      ..color = const Color(0xFF8B1538)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round;
     final Path mouthPath = Path()
-      ..moveTo(w * 0.42, h * 0.58)
-      ..quadraticBezierTo(w * 0.50, h * 0.66, w * 0.58, h * 0.58);
+      ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.15)
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
@@ -997,7 +894,7 @@ class MascotBerryPainter extends CustomPainter {
   bool shouldRepaint(MascotBerryPainter oldDelegate) => oldDelegate.blinkProgress != blinkProgress;
 }
 
-/// Widget for Right Mascot "Sunny" (~104 wide, round)
+/// Widget for Right Mascot "Sunny" - Perfectly Round Yellow/Gold Mascot
 class MascotSunnyWidget extends StatelessWidget {
   final double width;
   final double height;
@@ -1030,84 +927,77 @@ class MascotSunnyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
+    final double centerY = h * 0.54;
 
     // 1. Black 30% Elliptical Ground Shadow
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.94), width: w * 0.78, height: 13),
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.92), width: w * 0.70, height: 13),
       Paint()..color = Colors.black.withValues(alpha: 0.30),
     );
 
-    // 2. Antenna with Pink #FF5A82 ball on top
-    final stemPaint = Paint()
-      ..color = const Color(0xFF1A1440)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.50, h * 0.20), Offset(w * 0.50, h * 0.08), stemPaint);
-    canvas.drawCircle(Offset(w * 0.50, h * 0.06), 6.5, Paint()..color = const Color(0xFFFF5A82));
-
-    // 3. Body Gradient (#FFF0A0 -> #FFC933 -> #F29A0C)
-    final bodyRect = Rect.fromCenter(
-      center: Offset(w * 0.50, h * 0.54),
-      width: w * 0.82,
-      height: w * 0.82,
-    );
+    // 2. Perfect Circle Body with Gradient (#FFF0A0 -> #FFD23F -> #F5A524)
+    final double bodyRadius = w * 0.38;
+    final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-0.30, -0.35),
-        radius: 0.85,
+      ..shader = RadialGradient(
+        center: const Alignment(-0.3, -0.3),
+        radius: 0.8,
         colors: [
-          Color(0xFFFFF0A0),
-          Color(0xFFFFC933),
-          Color(0xFFF29A0C),
+          const Color(0xFFFFF0A0),
+          const Color(0xFFFFD23F),
+          const Color(0xFFF5A524),
         ],
-        stops: [0.0, 0.55, 1.0],
-      ).createShader(bodyRect);
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
-    canvas.drawOval(bodyRect, bodyPaint);
+    canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
 
-    // 4. Glossy White Highlight Ellipse at 45% opacity
-    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.45);
+    // 3. Glossy White Highlight (top-left shine)
+    final highlightPaint = Paint()..color = Colors.white.withValues(alpha: 0.5);
     canvas.save();
-    canvas.translate(w * 0.34, h * 0.32);
-    canvas.rotate(-0.45);
+    canvas.translate(w * 0.32, centerY - bodyRadius * 0.35);
+    canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: w * 0.26, height: h * 0.11),
+      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.58, height: bodyRadius * 0.20),
       highlightPaint,
     );
     canvas.restore();
 
-    // 5. Eyes
-    final double eyeY = h * 0.50;
+    // 4. Large Adorable Eyes
+    final double eyeY = centerY - bodyRadius * 0.08;
+    final double eyeSpacing = bodyRadius * 0.45;
+
     _drawMascotEye(
       canvas,
-      center: Offset(w * 0.35, eyeY),
-      eyeRadius: 12.0,
-      pupilRadius: 7.0,
-      blinkProgress: blinkProgress,
-    );
-    _drawMascotEye(
-      canvas,
-      center: Offset(w * 0.65, eyeY),
+      center: Offset(w * 0.50 - eyeSpacing, eyeY),
       eyeRadius: 12.0,
       pupilRadius: 7.0,
       blinkProgress: blinkProgress,
     );
 
-    // 6. Orange Blush & Brown #5A3200 Smile
-    final blushPaint = Paint()..color = const Color(0xFFF97316).withValues(alpha: 0.50);
-    canvas.drawCircle(Offset(w * 0.22, h * 0.58), 6.0, blushPaint);
-    canvas.drawCircle(Offset(w * 0.78, h * 0.58), 6.0, blushPaint);
+    _drawMascotEye(
+      canvas,
+      center: Offset(w * 0.50 + eyeSpacing, eyeY),
+      eyeRadius: 12.0,
+      pupilRadius: 7.0,
+      blinkProgress: blinkProgress,
+    );
 
+    // 5. Orange Blush Cheeks (circular)
+    final blushPaint = Paint()..color = const Color(0xFFF97316).withValues(alpha: 0.55);
+    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.0, blushPaint);
+    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.0, blushPaint);
+
+    // 6. Happy Smile
     final mouthPaint = Paint()
-      ..color = const Color(0xFF5A3200)
+      ..color = const Color(0xFF7C4A00)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round;
     final Path mouthPath = Path()
-      ..moveTo(w * 0.42, h * 0.58)
-      ..quadraticBezierTo(w * 0.50, h * 0.66, w * 0.58, h * 0.58);
+      ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.15)
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
@@ -1158,31 +1048,4 @@ void _drawMascotEye(
   }
 
   canvas.restore();
-}
-
-/// Helper function to draw 4-Pointed Sparkle Stars
-void _drawSparkleStar(
-  Canvas canvas, {
-  required Offset center,
-  required double outerRadius,
-  required double innerRadius,
-}) {
-  final path = Path();
-  for (int i = 0; i < 8; i++) {
-    final double r = (i % 2 == 0) ? outerRadius : innerRadius;
-    final double angle = i * math.pi / 4;
-    final double x = center.dx + r * math.cos(angle);
-    final double y = center.dy + r * math.sin(angle);
-    if (i == 0) {
-      path.moveTo(x, y);
-    } else {
-      path.lineTo(x, y);
-    }
-  }
-  path.close();
-
-  final paint = Paint()
-    ..color = Colors.white
-    ..style = PaintingStyle.fill;
-  canvas.drawPath(path, paint);
 }

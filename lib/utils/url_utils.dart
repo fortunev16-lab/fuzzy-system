@@ -25,3 +25,78 @@ String formatWebsiteUrl(String input) {
   // Prepend https:// if no scheme is specified
   return 'https://$trimmed';
 }
+
+/// Creates an RFC 6068 compliant mailto [Uri].
+///
+/// Standard Dart `Uri(scheme: 'mailto', queryParameters: ...)` uses HTML form encoding
+/// (`application/x-www-form-urlencoded`), encoding spaces as `+`. Email clients (Gmail, Apple Mail,
+/// Outlook, etc.) follow RFC 6068, which expects percent-encoding (`%20` for spaces) and treats `+`
+/// as a literal plus sign.
+Uri createMailtoUri({
+  required String recipient,
+  String? subject,
+  String? body,
+  Map<String, String>? extraParameters,
+}) {
+  final Map<String, String> params = {};
+  if (subject != null && subject.isNotEmpty) {
+    params['subject'] = subject;
+  }
+  if (body != null && body.isNotEmpty) {
+    params['body'] = body;
+  }
+  if (extraParameters != null) {
+    params.addAll(extraParameters);
+  }
+
+  if (params.isEmpty) {
+    return Uri(scheme: 'mailto', path: recipient);
+  }
+
+  final String queryString = params.entries.map((e) {
+    final String key = Uri.encodeComponent(e.key);
+    final String value = Uri.encodeComponent(e.value);
+    return '$key=$value';
+  }).join('&');
+
+  return Uri(scheme: 'mailto', path: recipient, query: queryString);
+}
+
+/// Parses and standardizes a raw `mailto:` URL string into an RFC 6068 compliant [Uri].
+/// Corrects unencoded spaces and HTML form encoded `+` signs in query parameters to `%20`.
+Uri parseMailtoUri(String mailtoUrl) {
+  final trimmed = mailtoUrl.trim();
+  if (!trimmed.toLowerCase().startsWith('mailto:')) {
+    return Uri.parse(trimmed);
+  }
+
+  final int queryIndex = trimmed.indexOf('?');
+  if (queryIndex == -1) {
+    return Uri.parse(trimmed);
+  }
+
+  final String path = trimmed.substring(0, queryIndex);
+  final String queryString = trimmed.substring(queryIndex + 1);
+
+  final List<String> pairs = queryString.split('&');
+  final List<String> encodedPairs = [];
+
+  for (final pair in pairs) {
+    if (pair.isEmpty) continue;
+    final int eqIndex = pair.indexOf('=');
+    if (eqIndex == -1) {
+      final String decoded = Uri.decodeComponent(pair.replaceAll('+', '%20'));
+      encodedPairs.add(Uri.encodeComponent(decoded));
+    } else {
+      final String rawKey = pair.substring(0, eqIndex);
+      final String rawValue = pair.substring(eqIndex + 1);
+
+      final String decodedKey = Uri.decodeComponent(rawKey.replaceAll('+', '%20'));
+      final String decodedValue = Uri.decodeComponent(rawValue.replaceAll('+', '%20'));
+
+      encodedPairs.add('${Uri.encodeComponent(decodedKey)}=${Uri.encodeComponent(decodedValue)}');
+    }
+  }
+
+  return Uri.parse('$path?${encodedPairs.join('&')}');
+}

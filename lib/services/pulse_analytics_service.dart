@@ -162,20 +162,33 @@ class PulseAnalyticsService {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['country_code'] != null) return data['country_code'];
+        final country = data['country_code'];
+        debugPrint("SYSLOG: ipapi.co returned country: $country");
+        if (country != null) return country;
+      } else {
+        debugPrint("SYSLOG: ipapi.co failed with status: ${response.statusCode}");
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint("SYSLOG: ipapi.co error: $e");
+    }
 
     try {
       final response = await http.get(Uri.parse('https://ipwho.is/')).timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['success'] == true && data['country_code'] != null) {
-          return data['country_code'];
+        final country = data['country_code'];
+        debugPrint("SYSLOG: ipwho.is returned country: $country, success: ${data['success']}");
+        if (data['success'] == true && country != null) {
+          return country;
         }
+      } else {
+        debugPrint("SYSLOG: ipwho.is failed with status: ${response.statusCode}");
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint("SYSLOG: ipwho.is error: $e");
+    }
 
+    debugPrint("SYSLOG: Both IP detection services failed, defaulting to XX");
     return 'XX';
   }
 
@@ -294,6 +307,14 @@ class PulseAnalyticsService {
     final id = await getDeviceId();
     
     final prefs = await SharedPreferences.getInstance();
+    
+    // Force country re-detection for users upgrading from old versions
+    final bool hasDetectedCountry = prefs.getBool('country_detected_v2') ?? false;
+    if (!hasDetectedCountry) {
+      // Clear old cached country to force fresh detection
+      await prefs.remove('pulse_country');
+    }
+    
     String? myCode = prefs.getString('my_referral_code');
     if (myCode == null || myCode.isEmpty) {
       String candidateCode = id.substring(id.length >= 6 ? id.length - 6 : 0).toUpperCase();
@@ -314,11 +335,40 @@ class PulseAnalyticsService {
     
     if (existingSnapshot.exists && existingSnapshot.value is Map) {
       final existingData = Map<String, dynamic>.from(existingSnapshot.value as Map);
-      currentCountry = existingData['country'] as String? ?? 'XX';
+      
+      // Only use Firebase country if we've already detected it in this version
+      if (hasDetectedCountry) {
+        currentCountry = existingData['country'] as String? ?? 'XX';
+      } else {
+        // User is upgrading, ignore old Firebase country and re-detect
+        debugPrint("SYSLOG: Ignoring old Firebase country, will re-detect");
+        currentCountry = 'XX';
+      }
 
       final existingName = extractNickname(existingData);
       if (existingName.isNotEmpty && (handle.startsWith('Friend_') || handle == 'SquadMember' || handle == 'Anonymous' || handle.isEmpty)) {
         effectiveHandle = existingName;
+      }
+    } else {
+      // For new users, try to get country from SharedPreferences first (might have been detected before)
+      final cachedCountry = prefs.getString('pulse_country');
+      if (cachedCountry != null && cachedCountry != 'XX') {
+        currentCountry = cachedCountry;
+      }
+    }
+    
+    // If we don't have a valid country yet OR we haven't detected it in this version, detect it immediately
+    if (currentCountry == 'XX' || !hasDetectedCountry) {
+      try {
+        final detectedCountry = await _getUserCountry();
+        if (detectedCountry != 'XX') {
+          currentCountry = detectedCountry;
+          await prefs.setString('pulse_country', detectedCountry);
+          await prefs.setBool('country_detected_v2', true);
+          debugPrint("SYSLOG: Country detected and cached: $detectedCountry");
+        }
+      } catch (e) {
+        debugPrint("SYSLOG: Failed to detect country during sync: $e");
       }
     }
 
@@ -354,9 +404,16 @@ class PulseAnalyticsService {
     _getUserCountry().then((freshCountry) async {
       if (freshCountry != 'XX' && freshCountry != currentCountry) {
         await _db.child('leaderboard').child(id).update({'country': freshCountry});
+        
+        // Save the detected country to SharedPreferences for spotlight bookings and filters
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pulse_country', freshCountry);
+        await prefs.setBool('country_detected_v2', true);
+        debugPrint("SYSLOG: Country updated to: $freshCountry");
+        
         final freshUpper = freshCountry.toUpperCase();
-        if (freshUpper == 'US' || freshUpper == 'USA') {
-          await _db.child('global_stats/usa_members').runTransaction((Object? val) {
+        if (freshUpper == 'KE' || freshUpper == 'KEN' || freshUpper == 'KENYA') {
+          await _db.child('global_stats/kenya_members').runTransaction((Object? val) {
             int count = val as int? ?? 0;
             return Transaction.success(count + 1);
           });
@@ -405,14 +462,22 @@ class PulseAnalyticsService {
 
     _getUserCountry().then((country) async {
       final upper = country.toUpperCase();
-      if (upper == 'US' || upper == 'USA') {
-        await _db.child('global_stats/usa_members').runTransaction((Object? val) {
+      if (upper == 'KE' || upper == 'KEN' || upper == 'KENYA') {
+        await _db.child('global_stats/kenya_members').runTransaction((Object? val) {
           int count = val as int? ?? 0;
           return Transaction.success(count + 1);
         });
         await _db.child('leaderboard').child(id).update({'country': country});
+        
+        // Save the detected country to SharedPreferences
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pulse_country', country);
       } else if (country != 'XX') {
         await _db.child('leaderboard').child(id).update({'country': country});
+        
+        // Save the detected country to SharedPreferences
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pulse_country', country);
       }
     });
   }
@@ -445,14 +510,14 @@ class PulseAnalyticsService {
     final id = await getDeviceId();
     final prefs = await SharedPreferences.getInstance();
     final handle = prefs.getString('pulse_handle') ?? 'Squad Member';
-    final country = prefs.getString('pulse_country') ?? 'US';
+    final country = prefs.getString('pulse_country') ?? 'KE';
     final int now = DateTime.now().millisecondsSinceEpoch;
     final int expiresAt = now + (24 * 60 * 60 * 1000);
-    final double priceUsd = (rank == 1) ? 5.0 : 2.5;
+    final int priceKes = (rank == 1) ? 100 : 50;
 
     final spotlightData = <String, dynamic>{
       'rank': rank,
-      'priceUsd': priceUsd,
+      'priceKes': priceKes,
       'projectTitle': projectTitle,
       'projectCategory': projectCategory,
       'imageUrl': imageUrl,
@@ -513,7 +578,7 @@ class PulseAnalyticsService {
         if (lbSnap.exists && lbSnap.value is Map) {
           final map = lbSnap.value as Map;
           int total = 0;
-          int us = 0;
+          int ke = 0;
           map.forEach((k, v) {
             if (v is Map) {
               final userMap = Map<dynamic, dynamic>.from(v);
@@ -521,15 +586,15 @@ class PulseAnalyticsService {
               if (handle.isNotEmpty) {
                 total++;
                 final country = (userMap['country'] as String? ?? 'XX').toUpperCase().trim();
-                if (country == 'US' || country == 'USA') {
-                  us++;
+                if (country == 'KE' || country == 'KEN' || country == 'KENYA') {
+                  ke++;
                 }
               }
             }
           });
           await _db.child('global_stats').update({
             'total_members': total,
-            'usa_members': us,
+            'kenya_members': ke,
           });
         }
       }

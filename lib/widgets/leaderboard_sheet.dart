@@ -159,10 +159,10 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> with AutomaticKeepA
                       }
 
                       var filteredItems = allEntries;
-                      if (_selectedFilter == 'US' || _selectedFilter == 'USA') {
+                      if (_selectedFilter == 'KE' || _selectedFilter == 'KEN' || _selectedFilter == 'KENYA') {
                         filteredItems = allEntries.where((e) {
                           final c = (e.value['country'] as String? ?? 'XX').toUpperCase().trim();
-                          return c == 'US' || c == 'USA';
+                          return c == 'KE' || c == 'KEN' || c == 'KENYA';
                         }).toList();
                       } else if (_selectedFilter != 'GLOBAL') {
                         filteredItems = allEntries.where((e) {
@@ -718,13 +718,13 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> with AutomaticKeepA
 
   Widget _buildFilterChips(Map<String, int> countryCounts, int totalFetchedUsers, SyncProvider syncProvider) {
     final bool isGlobal = _selectedFilter == 'GLOBAL';
-    final bool isUsa = _selectedFilter == 'US' || _selectedFilter == 'USA';
+    final bool isKenya = _selectedFilter == 'KE' || _selectedFilter == 'KEN' || _selectedFilter == 'KENYA';
     
     final int globalDisplayCount = syncProvider.memberCount > 0 ? syncProvider.memberCount : totalFetchedUsers;
-    final int usaFetchedCount = countryCounts.entries
-        .where((e) => e.key == 'US' || e.key == 'USA')
+    final int kenyaFetchedCount = countryCounts.entries
+        .where((e) => e.key == 'KE' || e.key == 'KEN' || e.key == 'KENYA')
         .fold<int>(0, (sum, e) => sum + e.value);
-    final int usaDisplayCount = syncProvider.usaMemberCount > 0 ? syncProvider.usaMemberCount : usaFetchedCount;
+    final int kenyaDisplayCount = syncProvider.kenyaMemberCount > 0 ? syncProvider.kenyaMemberCount : kenyaFetchedCount;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -764,28 +764,28 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> with AutomaticKeepA
           ),
           GestureDetector(
             onTap: () {
-              setState(() => _selectedFilter = 'US');
+              setState(() => _selectedFilter = 'KE');
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isUsa ? const Color(0xFF06B6D4) : const Color(0xFF1E293B),
+                color: isKenya ? const Color(0xFF06B6D4) : const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isUsa ? const Color(0xFF06B6D4) : Colors.white.withValues(alpha: 0.1),
+                  color: isKenya ? const Color(0xFF06B6D4) : Colors.white.withValues(alpha: 0.1),
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('🇺🇸', style: TextStyle(fontSize: 16)),
+                  const Text('🇰🇪', style: TextStyle(fontSize: 16)),
                   const SizedBox(width: 6),
                   Text(
-                    'USA ($usaDisplayCount)',
+                    'Kenya ($kenyaDisplayCount)',
                     style: TextStyle(
-                      color: isUsa ? Colors.black : Colors.white.withValues(alpha: 0.85),
+                      color: isKenya ? Colors.black : Colors.white.withValues(alpha: 0.85),
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),

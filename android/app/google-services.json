@@ -1,14 +1,13 @@
 {
   "project_info": {
-    "project_number": "1029486675627",
-    "firebase_url": "https://my-squad-ba688-default-rtdb.firebaseio.com",
-    "project_id": "my-squad-ba688",
-    "storage_bucket": "my-squad-ba688.firebasestorage.app"
+    "project_number": "186010108426",
+    "project_id": "my-squad-ke",
+    "storage_bucket": "my-squad-ke.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1029486675627:android:d0359785b3c411948199ee",
+        "mobilesdk_app_id": "1:186010108426:android:2435ea47e54b59e15b15f3",
         "android_client_info": {
           "package_name": "com.mysquad.elite.network"
         }
@@ -16,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyA_H5Catfn-NYjwei_uqufi0OozBr_UuMw"
+          "current_key": "AIzaSyCgzHQnv4fPVvtmImDM9Rq2-4kh9gJoZ3s"
         }
       ],
       "services": {

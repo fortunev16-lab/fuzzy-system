@@ -213,7 +213,7 @@ class _CelebrationDialogState extends State<CelebrationDialog> with SingleTicker
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () async {
-                const link = "https://github.com/fortunev16-lab/My-Squad/releases/download/omega/My.squad.apk";
+                const link = "https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk";
                 Share.share("Yo! 🚀 Join the My Squad community and use my code [$code] to connect with us: $link");
                 if (context.mounted) Navigator.pop(context);
               },

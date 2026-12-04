@@ -20,7 +20,7 @@ class SyncProvider with ChangeNotifier {
   String _handle = 'Anonymous Friend';
   String _tagline = '';
   int _memberCount = 0;
-  int _usaMemberCount = 0;
+  int _kenyaMemberCount = 0;
   String _referralCode = '';
   int _streak = 0;
   
@@ -38,7 +38,7 @@ class SyncProvider with ChangeNotifier {
   String get handle => _handle;
   String get tagline => _tagline;
   int get memberCount => _memberCount;
-  int get usaMemberCount => _usaMemberCount;
+  int get kenyaMemberCount => _kenyaMemberCount;
   String get referralCode => _referralCode;
   int get streak => _streak;
 
@@ -98,8 +98,8 @@ class SyncProvider with ChangeNotifier {
           if (data['total_members'] != null) {
             _memberCount = (data['total_members'] as num).toInt();
           }
-          if (data['usa_members'] != null) {
-            _usaMemberCount = (data['usa_members'] as num).toInt();
+          if (data['kenya_members'] != null) {
+            _kenyaMemberCount = (data['kenya_members'] as num).toInt();
           }
           notifyListeners();
         }

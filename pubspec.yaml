@@ -2,7 +2,7 @@
 name: connectivity_hub
 description: A lovely community engagement and reward suite for the Squad!!
 publish_to: 'none'
-version: 7.5.0+75
+version: 7.6.0+76
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

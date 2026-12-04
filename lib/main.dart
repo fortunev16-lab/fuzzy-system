@@ -1226,7 +1226,11 @@ class _DiscoveryPageState extends State<DiscoveryPage> with AutomaticKeepAliveCl
           ),
           const SizedBox(height: 20),
           GestureDetector(
-            onTap: () => launchSquadURL("mailto:my.squad.global@gmail.com?subject=Squad Promotion Query&body=Hey! I'm interested in promoting my product/service to the My Squad community..."),
+            onTap: () => launchSquadURL(createMailtoUri(
+              recipient: 'my.squad.global@gmail.com',
+              subject: 'Squad Promotion Query',
+              body: "Hey! I'm interested in promoting my product/service to the My Squad community...",
+            ).toString()),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1343,7 +1347,10 @@ class _ProfilePageState extends State<ProfilePage> with AutomaticKeepAliveClient
                 trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF64748B), size: 20),
                 category: PremiumCardCategory.app,
                 waveVariant: 2,
-                onTap: () => launchSquadURL("mailto:my.squad.global@gmail.com?subject=Help & Feedback"),
+                onTap: () => launchSquadURL(createMailtoUri(
+                  recipient: 'my.squad.global@gmail.com',
+                  subject: 'Help & Feedback',
+                ).toString()),
               ),
 
               const SizedBox(height: 28),
@@ -1521,8 +1528,8 @@ class _ProfilePageState extends State<ProfilePage> with AutomaticKeepAliveClient
         const SizedBox(width: 10),
         Expanded(
           child: _buildStatPill(
-            '${provider.usaMemberCount}',
-            'USA 🇺🇸',
+            '${provider.kenyaMemberCount}',
+            'KENYA 🇰🇪',
             category: PremiumCardCategory.shop,
             waveVariant: 2,
           ),
@@ -1763,9 +1770,15 @@ Future<void> checkAndShowReferralDialog(BuildContext context) async {
 }
 
 void launchSquadURL(String rawUrl) async {
-  final formatted = formatWebsiteUrl(rawUrl);
-  if (formatted.isEmpty) return;
-  final uri = Uri.tryParse(formatted);
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+  final Uri? uri;
+  if (trimmed.toLowerCase().startsWith('mailto:')) {
+    uri = parseMailtoUri(trimmed);
+  } else {
+    final formatted = formatWebsiteUrl(trimmed);
+    uri = formatted.isEmpty ? null : Uri.tryParse(formatted);
+  }
   if (uri == null) return;
   try {
     if (await canLaunchUrl(uri)) {
@@ -1774,12 +1787,12 @@ void launchSquadURL(String rawUrl) async {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   } catch (e) {
-    debugPrint("SYSLOG: Application Context: Could not launch URL $formatted: $e");
+    debugPrint("SYSLOG: Application Context: Could not launch URL $trimmed: $e");
   }
 }
 
 void shareSquadApp(SyncProvider provider) async {
-  final String message = "Yo! 👊 I'm part of the My Squad community. Join me, use my code: ${provider.referralCode} and let's build together! 🚀\n\nDownload here: https://github.com/fortunev16-lab/My-Squad/releases/download/omega/My.squad.apk";
+  final String message = "Yo! 👊 I'm part of the My Squad community. Join me, use my code: ${provider.referralCode} and let's build together! 🚀\n\nDownload here: https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk";
   await Share.share(message);
 }
 

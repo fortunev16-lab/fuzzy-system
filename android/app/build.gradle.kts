@@ -61,8 +61,8 @@ android {
         applicationId = "com.mysquad.elite.network"
         minSdk = 24
         targetSdk = 36
-        versionCode = 75
-        versionName = "7.5.0"
+        versionCode = 76
+        versionName = "7.6.0"
         
         // No more API tokens stored here
     }

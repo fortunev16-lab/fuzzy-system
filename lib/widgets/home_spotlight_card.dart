@@ -285,7 +285,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
 
   Widget _buildEmptyBookingCard(int rank) {
     final palette = _paletteFor(rank);
-    final String priceLabel = rank == 1 ? '\$5 USD' : '\$2.5 USD';
+    final String priceLabel = rank == 1 ? '100 KES' : '50 KES';
 
     return Container(
       decoration: BoxDecoration(

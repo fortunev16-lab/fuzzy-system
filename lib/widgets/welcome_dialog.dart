@@ -124,7 +124,7 @@ class _PulseWelcomeDialogState extends State<PulseWelcomeDialog> {
                               children: [
                                 ElevatedButton(
                                   onPressed: () {
-                                    final String message = "Yo! 👊 I'm part of the My Squad community. Join me, use my code: ${widget.referralCode} and let's build together! 🚀\n\nDownload here: https://github.com/fortunev16-lab/My-Squad/releases/download/omega/My.squad.apk";
+                                    final String message = "Yo! 👊 I'm part of the My Squad community. Join me, use my code: ${widget.referralCode} and let's build together! 🚀\n\nDownload here: https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk";
                                     Share.share(message);
                                   },
                                   style: ElevatedButton.styleFrom(

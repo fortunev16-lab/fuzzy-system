@@ -79,7 +79,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     super.dispose();
   }
 
-  String get _currentPrice => _selectedRank == 1 ? '\$5' : '\$2.5';
+  String get _currentPrice => _selectedRank == 1 ? '100 KES' : '50 KES';
 
   Future<void> _pickImage() async {
     try {
@@ -167,7 +167,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Once you send your booking email for Spotlight #$_selectedRank ($_currentPrice USD), please pay within 1 hour via PayPal to the account sent in our email reply.",
+              "Once you send your booking email for Spotlight #$_selectedRank ($_currentPrice), please pay within 1 hour via M-Pesa / payment details sent in our email reply.",
               style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -239,20 +239,17 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
           ? "Image URL: $uploadedUrl"
           : "Artwork: Image selected in app (please attach your image file to this email if needed)";
 
-      final Uri mailtoUri = Uri(
-        scheme: 'mailto',
-        path: 'my.squad.global@gmail.com',
-        queryParameters: {
-          'subject': "Spotlight Booking Spot #$_selectedRank ($_currentPrice USD) - $title",
-          'body': "Hey My Squad Team!\n\n"
-              "I want to book Spotlight Spot #$_selectedRank ($_currentPrice USD) for my project.\n\n"
-              "Project Title: $title\n"
-              "Category: $_selectedCategory\n"
-              "Pitch: ${shoutout.isNotEmpty ? shoutout : 'Featured on My Squad Spotlight'}\n"
-              "Link: ${link.isNotEmpty ? link : 'N/A'}\n"
-              "$emailImageLine\n\n"
-              "Please reply with your PayPal account details so I can complete payment within 1 hour. Thanks!",
-        },
+      final Uri mailtoUri = createMailtoUri(
+        recipient: 'my.squad.global@gmail.com',
+        subject: "Spotlight Booking Spot #$_selectedRank ($_currentPrice) - $title",
+        body: "Hey My Squad Team!\n\n"
+            "I want to book Spotlight Spot #$_selectedRank ($_currentPrice) for my project.\n\n"
+            "Project Title: $title\n"
+            "Category: $_selectedCategory\n"
+            "Pitch: ${shoutout.isNotEmpty ? shoutout : 'Featured on My Squad Spotlight'}\n"
+            "Link: ${link.isNotEmpty ? link : 'N/A'}\n"
+            "$emailImageLine\n\n"
+            "Please reply with your payment details so I can complete payment within 1 hour. Thanks!",
       );
 
       bool launched = false;
@@ -294,7 +291,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
           backgroundColor: const Color(0xFF10B981),
           duration: const Duration(seconds: 5),
           content: Text(
-            "✅ Spotlight #$_selectedRank posted! Pay $_currentPrice USD via PayPal within 1 hr (check our email reply) or it will be removed.",
+            "✅ Spotlight #$_selectedRank posted! Pay $_currentPrice within 1 hr (check our email reply) or it will be removed.",
           ),
         ),
       );
@@ -384,11 +381,11 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            Expanded(child: _buildTierChip(1, "SPOT #1", "\$5 USD")),
+                            Expanded(child: _buildTierChip(1, "SPOT #1", "100 KES")),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildTierChip(2, "SPOT #2", "\$2.5 USD")),
+                            Expanded(child: _buildTierChip(2, "SPOT #2", "50 KES")),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildTierChip(3, "SPOT #3", "\$2.5 USD")),
+                            Expanded(child: _buildTierChip(3, "SPOT #3", "50 KES")),
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -493,7 +490,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                           onPressed: _isUploading ? null : _submitPaidSpotlightByEmail,
                           icon: const Icon(Icons.email_rounded, color: Colors.black, size: 20),
                           label: Text(
-                            "EMAIL TO FEATURE PROJECT ($_currentPrice USD) 🚀",
+                            "EMAIL TO FEATURE PROJECT ($_currentPrice) 🚀",
                             style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13),
                           ),
                           style: ElevatedButton.styleFrom(
