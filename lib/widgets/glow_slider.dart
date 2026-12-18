@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../config/theme.dart';
+import '../theme/app_theme.dart';
 
 class GlowSlider extends StatefulWidget {
   final bool isActive;
@@ -64,8 +64,8 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: widget.isActive 
-                      ? [AppColors.statusError, AppColors.statusError.withValues(alpha: 0.7)]
-                      : [AppColors.trustBlue, AppColors.trustBlue.withValues(alpha: 0.7)],
+                      ? [AppColors.danger, AppColors.danger.withValues(alpha: 0.7)]
+                      : [AppColors.cyanAccent, AppColors.cyanAccent.withValues(alpha: 0.7)],
                   ),
                 ),
               ),
@@ -148,7 +148,7 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
                           widget.isInitializing 
                             ? Icons.sync 
                             : (widget.isActive ? Icons.power_settings_new : Icons.chevron_right),
-                          color: widget.isActive ? AppColors.statusError : AppColors.trustBlue,
+                          color: widget.isActive ? AppColors.danger : AppColors.cyanAccent,
                           size: 32,
                         ),
                       ),

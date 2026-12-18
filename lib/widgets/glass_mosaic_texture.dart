@@ -11,21 +11,21 @@ enum GlassMosaicTheme {
 }
 
 /// A lightweight, reusable overlay rendering translucent, softly illuminated,
-/// floating glass mosaic squares embedded into cards and panels.
+/// floating glass mosaic tiles embedded into cards and panels.
 class GlassMosaicOverlay extends StatelessWidget {
-  /// Seed/variant index to vary square positioning organically per card (0..7+).
+  /// Seed/variant index to vary tile positioning organically per card (0..7).
   final int variant;
 
   /// Theme tint matching the parent component's palette.
   final GlassMosaicTheme theme;
 
-  /// Primary accent color to tint mosaic squares directly if provided.
+  /// Primary accent color to tint mosaic tiles directly if provided.
   final Color? primaryTint;
 
   /// Opacity multiplier (0.0 .. 1.0) to fine-tune visibility.
   final double opacityMultiplier;
 
-  /// Density factor controlling how many squares appear (default 1.0, e.g. 5-7 squares).
+  /// Density factor controlling how many tiles appear (1.0 = full layout).
   final double density;
 
   const GlassMosaicOverlay({
@@ -54,8 +54,8 @@ class GlassMosaicOverlay extends StatelessWidget {
   }
 }
 
-/// Custom painter that renders translucent rounded glass squares with layered opacities,
-/// subtle glass borders, and soft particle glows.
+/// Paints translucent rounded glass tiles with layered light, crisp glass
+/// borders and a specular glint on each tile.
 class GlassMosaicPainter extends CustomPainter {
   final int variant;
   final GlassMosaicTheme theme;
@@ -75,17 +75,12 @@ class GlassMosaicPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
 
-    final double width = size.width;
-    final double height = size.height;
-
-    // Retrieve color palette based on theme or primaryTint
     final List<Color> colors = _getPaletteColors();
+    final List<_MosaicTileData> tiles =
+        _generateTiles(size.width, size.height, colors);
 
-    // Deterministic pseudo-random positions based on variant
-    final List<_MosaicSquareData> squares = _generateSquares(width, height, colors);
-
-    for (final square in squares) {
-      _drawSingleSquare(canvas, square);
+    for (final tile in tiles) {
+      _drawTile(canvas, tile);
     }
   }
 
@@ -138,11 +133,15 @@ class GlassMosaicPainter extends CustomPainter {
     }
   }
 
-  List<_MosaicSquareData> _generateSquares(double width, double height, List<Color> colors) {
-    final List<_MosaicSquareData> list = [];
-    final int v = variant % 8;
+  List<_MosaicTileData> _generateTiles(
+    double width,
+    double height,
+    List<Color> colors,
+  ) {
+    final List<_MosaicTileData> list = [];
+    final int v = variant.abs() % 8;
 
-    // Define floating square anchors normalized (0.0 to 1.0)
+    // Floating tile anchors (x, y, size, radius, alpha, colorIndex, rotationDeg).
     final List<List<double>> layouts = [
       // Layout 0
       [
@@ -213,10 +212,17 @@ class GlassMosaicPainter extends CustomPainter {
       ],
     ];
 
-    final raw = layouts[v];
-    final count = (raw.length / 7).floor();
+    final List<double> raw = layouts[v];
+    final int layoutCount = raw.length ~/ 7;
+    final double safeDensity = density.clamp(0.0, 1.0);
+    final int count = (layoutCount * safeDensity).round();
 
-    for (int i = 0; i < count; i++) {
+    final double minSide = math.min(width, height);
+    final double sizeScale = minSide < 96
+        ? 0.62
+        : (minSide < 160 ? 0.82 : 1.0);
+
+    for (int i = 0; i < count && i < layoutCount; i++) {
       final double normX = raw[i * 7 + 0];
       final double normY = raw[i * 7 + 1];
       final double baseSize = raw[i * 7 + 2];
@@ -225,87 +231,99 @@ class GlassMosaicPainter extends CustomPainter {
       final int colorIdx = (raw[i * 7 + 5]).toInt() % colors.length;
       final double rotationDeg = raw[i * 7 + 6];
 
-      // Scale square size slightly for very small cards, but cap max size
-      final double sizeScale = math.min(width, height) < 120 ? 0.75 : 1.0;
-      final double squareSize = math.max(10.0, baseSize * sizeScale);
+      final double tileSize = math.max(9.0, baseSize * sizeScale);
       final double cornerRadius = math.max(3.0, baseRadius * sizeScale);
+      final double alpha =
+          (baseAlpha * opacityMultiplier).clamp(0.02, 0.16);
 
-      final double posX = normX * width;
-      final double posY = normY * height;
-
-      final double alpha = (baseAlpha * opacityMultiplier).clamp(0.02, 0.18);
-
-      list.add(_MosaicSquareData(
-        x: posX,
-        y: posY,
-        size: squareSize,
-        radius: cornerRadius,
-        opacity: alpha,
-        color: colors[colorIdx],
-        rotationRad: rotationDeg * math.pi / 180,
-      ));
+      list.add(
+        _MosaicTileData(
+          x: normX * width,
+          y: normY * height,
+          size: tileSize,
+          radius: cornerRadius,
+          opacity: alpha,
+          color: colors[colorIdx],
+          rotationRad: rotationDeg * math.pi / 180,
+        ),
+      );
     }
 
     return list;
   }
 
-  void _drawSingleSquare(Canvas canvas, _MosaicSquareData data) {
+  void _drawTile(Canvas canvas, _MosaicTileData data) {
     canvas.save();
     canvas.translate(data.x, data.y);
     if (data.rotationRad != 0) {
       canvas.rotate(data.rotationRad);
     }
 
-    final rect = Rect.fromCenter(
+    final Rect rect = Rect.fromCenter(
       center: Offset.zero,
       width: data.size,
       height: data.size,
     );
+    final RRect rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(data.radius),
+    );
 
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(data.radius));
-
-    // 1. Soft Translucent Fill (Frosted Glass Effect)
-    final fillPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          data.color.withValues(alpha: data.opacity * 1.2),
-          data.color.withValues(alpha: data.opacity * 0.4),
-        ],
-      ).createShader(rect);
-
+    // 1. Frosted glass fill with a three-stop diagonal light falloff.
+    final Paint fillPaint = Paint()..style = PaintingStyle.fill;
+    fillPaint.shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        data.color.withValues(alpha: data.opacity * 1.20),
+        data.color.withValues(alpha: data.opacity * 0.70),
+        data.color.withValues(alpha: data.opacity * 0.30),
+      ],
+      stops: const [0.0, 0.55, 1.0],
+    ).createShader(rect);
     canvas.drawRRect(rrect, fillPaint);
 
-    // 2. Ultra-Thin Luminous Glass Border
-    final borderPaint = Paint()
+    // 2. Ultra-thin luminous glass border.
+    final Paint borderPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.white.withValues(alpha: math.min(0.28, data.opacity * 2.2)),
-          data.color.withValues(alpha: math.min(0.20, data.opacity * 1.5)),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.65, 1.0],
-      ).createShader(rect);
-
+      ..strokeWidth = 0.8;
+    borderPaint.shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: math.min(0.32, data.opacity * 2.4)),
+        data.color.withValues(alpha: math.min(0.22, data.opacity * 1.7)),
+        Colors.transparent,
+      ],
+      stops: const [0.0, 0.55, 1.0],
+    ).createShader(rect);
     canvas.drawRRect(rrect, borderPaint);
 
-    // 3. Optional subtle top-left specular reflection highlight
-    final highlightPath = Path()
-      ..moveTo(rect.left + data.radius, rect.top)
-      ..lineTo(rect.right - data.radius, rect.top);
-
-    final highlightPaint = Paint()
+    // 3. Top and left specular glints on the lit corner.
+    final Paint glintPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9
-      ..color = Colors.white.withValues(alpha: math.min(0.35, data.opacity * 2.5));
+      ..color = Colors.white.withValues(alpha: math.min(0.38, data.opacity * 2.7));
 
-    canvas.drawPath(highlightPath, highlightPaint);
+    final Path glint = Path()
+      ..moveTo(rect.left + data.radius, rect.top + 0.5)
+      ..lineTo(rect.right - data.radius, rect.top + 0.5)
+      ..moveTo(rect.left + 0.5, rect.top + data.radius)
+      ..lineTo(rect.left + 0.5, rect.top + data.size * 0.42);
+    canvas.drawPath(glint, glintPaint);
+
+    // 4. Small inner reflection dot for depth.
+    final Paint dotPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..color = Colors.white.withValues(alpha: math.min(0.30, data.opacity * 2.0));
+    canvas.drawCircle(
+      Offset(
+        rect.left + data.radius + data.size * 0.12,
+        rect.top + data.radius + data.size * 0.12,
+      ),
+      math.max(0.8, data.size * 0.045),
+      dotPaint,
+    );
 
     canvas.restore();
   }
@@ -320,7 +338,7 @@ class GlassMosaicPainter extends CustomPainter {
   }
 }
 
-class _MosaicSquareData {
+class _MosaicTileData {
   final double x;
   final double y;
   final double size;
@@ -329,7 +347,7 @@ class _MosaicSquareData {
   final Color color;
   final double rotationRad;
 
-  _MosaicSquareData({
+  _MosaicTileData({
     required this.x,
     required this.y,
     required this.size,

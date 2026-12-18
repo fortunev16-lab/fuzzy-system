@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'glass_mosaic_texture.dart';
+import 'pressable_scale.dart';
 
-/// Categories for My Squad Global premium fluid gradient card system.
+/// Categories for My Squad Global premium gradient card system.
 enum PremiumCardCategory {
   music,
   shop,
@@ -31,83 +33,83 @@ class CardGradientPalette {
     required this.glowColor,
   });
 
-  /// Music cards: Deep indigo (#171C50), Rich violet (#5127A5), Subtle electric purple (#783BCE)
+  /// Music cards: deep indigo and electric violet.
   static const CardGradientPalette music = CardGradientPalette(
-    baseDark: Color(0xFF0F122B),
-    primary: Color(0xFF171C50),
-    secondary: Color(0xFF5127A5),
-    accent: Color(0xFF783BCE),
-    borderColor: Color(0xFF783BCE),
-    glowColor: Color(0xFF5127A5),
+    baseDark: Color(0xFF0D1024),
+    primary: Color(0xFF1B2154),
+    secondary: Color(0xFF5730A8),
+    accent: Color(0xFF8A5BE0),
+    borderColor: Color(0xFF8A5BE0),
+    glowColor: Color(0xFF5730A8),
   );
 
-  /// Shop cards: Dark bronze (#382A19), Burnt orange (#A85B13), Muted amber (#E99A25)
+  /// Shop cards: dark bronze and warm amber.
   static const CardGradientPalette shop = CardGradientPalette(
-    baseDark: Color(0xFF1D140C),
-    primary: Color(0xFF382A19),
-    secondary: Color(0xFFA85B13),
-    accent: Color(0xFFE99A25),
-    borderColor: Color(0xFFE99A25),
-    glowColor: Color(0xFFA85B13),
+    baseDark: Color(0xFF1B130B),
+    primary: Color(0xFF3B2A17),
+    secondary: Color(0xFFA55B16),
+    accent: Color(0xFFF0A63A),
+    borderColor: Color(0xFFF0A63A),
+    glowColor: Color(0xFFA55B16),
   );
 
-  /// App promotion cards: Midnight blue (#102B59), Deep cobalt (#1454A0), Soft electric blue (#168AD0)
+  /// App promotion cards: midnight blue and cobalt.
   static const CardGradientPalette app = CardGradientPalette(
-    baseDark: Color(0xFF0B1930),
-    primary: Color(0xFF102B59),
-    secondary: Color(0xFF1454A0),
-    accent: Color(0xFF168AD0),
-    borderColor: Color(0xFF168AD0),
-    glowColor: Color(0xFF1454A0),
+    baseDark: Color(0xFF0A172C),
+    primary: Color(0xFF142F60),
+    secondary: Color(0xFF1A5FAE),
+    accent: Color(0xFF4DA3F0),
+    borderColor: Color(0xFF4DA3F0),
+    glowColor: Color(0xFF1A5FAE),
   );
 
-  /// Weekly activity and streak cards: Deep teal (#103B49), Muted turquoise (#087D83), Soft aqua (#22BDB5)
+  /// Weekly activity and streak cards: deep teal and soft aqua.
   static const CardGradientPalette weeklyStreak = CardGradientPalette(
-    baseDark: Color(0xFF0B222B),
-    primary: Color(0xFF103B49),
-    secondary: Color(0xFF087D83),
-    accent: Color(0xFF22BDB5),
-    borderColor: Color(0xFF22BDB5),
-    glowColor: Color(0xFF087D83),
+    baseDark: Color(0xFF0A2028),
+    primary: Color(0xFF103E4C),
+    secondary: Color(0xFF0C8790),
+    accent: Color(0xFF38CFC6),
+    borderColor: Color(0xFF38CFC6),
+    glowColor: Color(0xFF0C8790),
   );
 
-  /// Gaming cards: Deep navy (#17244D), Rich cobalt (#2949A0), Muted cyan (#278DAE)
+  /// Gaming cards: deep navy and cyan-blue.
   static const CardGradientPalette gaming = CardGradientPalette(
-    baseDark: Color(0xFF0C142A),
-    primary: Color(0xFF17244D),
-    secondary: Color(0xFF2949A0),
-    accent: Color(0xFF278DAE),
-    borderColor: Color(0xFF278DAE),
-    glowColor: Color(0xFF2949A0),
+    baseDark: Color(0xFF0A1226),
+    primary: Color(0xFF1A2854),
+    secondary: Color(0xFF2C54AE),
+    accent: Color(0xFF4AA6CC),
+    borderColor: Color(0xFF4AA6CC),
+    glowColor: Color(0xFF2C54AE),
   );
 
-  /// Community and invitation cards: Deep violet (#30205D), Indigo (#49339A), Muted blue (#236C9C)
+  /// Community and invitation cards: deep violet and indigo.
   static const CardGradientPalette communityInvite = CardGradientPalette(
-    baseDark: Color(0xFF181030),
-    primary: Color(0xFF30205D),
-    secondary: Color(0xFF49339A),
-    accent: Color(0xFF236C9C),
-    borderColor: Color(0xFF49339A),
-    glowColor: Color(0xFF30205D),
+    baseDark: Color(0xFF171030),
+    primary: Color(0xFF33235F),
+    secondary: Color(0xFF4F3AA6),
+    accent: Color(0xFF5B8FD0),
+    borderColor: Color(0xFF7A63D8),
+    glowColor: Color(0xFF33235F),
   );
 
-  /// Art / Creator cards: Deep plum (#2B0F22), Rich crimson (#6B1139), Subtle electric pink (#BE185D)
+  /// Art / Creator cards: deep plum and rose.
   static const CardGradientPalette art = CardGradientPalette(
-    baseDark: Color(0xFF1B0B16),
-    primary: Color(0xFF2B0F22),
-    secondary: Color(0xFF6B1139),
-    accent: Color(0xFFBE185D),
-    borderColor: Color(0xFFBE185D),
-    glowColor: Color(0xFF6B1139),
+    baseDark: Color(0xFF1A0B15),
+    primary: Color(0xFF301225),
+    secondary: Color(0xFF721541),
+    accent: Color(0xFFD05A8C),
+    borderColor: Color(0xFFD05A8C),
+    glowColor: Color(0xFF721541),
   );
 
-  /// Spotlight / New Release Teal: Flowing Cyan & Turquoise
+  /// Spotlight / New Release Teal.
   static const CardGradientPalette spotlightTeal = CardGradientPalette(
-    baseDark: Color(0xFF072428),
-    primary: Color(0xFF0D474E),
-    secondary: Color(0xFF0E7490),
-    accent: Color(0xFF22D3EE),
-    borderColor: Color(0xFF22D3EE),
+    baseDark: Color(0xFF062127),
+    primary: Color(0xFF0D4852),
+    secondary: Color(0xFF0E7C94),
+    accent: Color(0xFF4AE0F4),
+    borderColor: Color(0xFF4AE0F4),
     glowColor: Color(0xFF0D9488),
   );
 
@@ -133,8 +135,8 @@ class CardGradientPalette {
   }
 }
 
-/// A premium card wrapper rendering fluid, organic curved waves,
-/// multi-layered radial lighting, and category-specific color transitions.
+/// A refined glass card with a deep tonal gradient, a soft radial light,
+/// a single muted wave ribbon, a fine halo border and a lit top edge.
 class PremiumGradientCard extends StatelessWidget {
   final Widget child;
   final PremiumCardCategory category;
@@ -143,18 +145,20 @@ class PremiumGradientCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final double? width;
   final double? height;
-  final int waveVariant; // 0, 1, 2, 3 to vary wave shapes naturally
+  final int waveVariant;
   final VoidCallback? onTap;
   final double borderOpacity;
   final double shadowOpacity;
   final bool enableGlow;
   final bool enableGlassMosaic;
+  final bool enablePressScale;
+  final String? semanticLabel;
 
   const PremiumGradientCard({
     super.key,
     required this.child,
     this.category = PremiumCardCategory.music,
-    this.borderRadius = 20,
+    this.borderRadius = AppRadii.card,
     this.padding,
     this.margin,
     this.width,
@@ -162,149 +166,159 @@ class PremiumGradientCard extends StatelessWidget {
     this.waveVariant = 0,
     this.onTap,
     this.borderOpacity = 0.22,
-    this.shadowOpacity = 0.20,
+    this.shadowOpacity = 0.16,
     this.enableGlow = true,
     this.enableGlassMosaic = true,
+    this.enablePressScale = true,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    final palette = CardGradientPalette.of(category);
-    final radius = BorderRadius.circular(borderRadius);
+    final CardGradientPalette palette = CardGradientPalette.of(category);
+    final BorderRadius radius = BorderRadius.circular(borderRadius);
 
-    Widget content = Container(
-      width: width,
-      height: height,
-      margin: margin,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: enableGlow
-            ? [
-                BoxShadow(
-                  color: palette.glowColor.withValues(alpha: shadowOpacity),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                  spreadRadius: -2,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          children: [
-            // Layer 1: Multi-stop Base Linear Gradient
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: _getBaseBegin(waveVariant),
-                    end: _getBaseEnd(waveVariant),
-                    colors: [
-                      palette.primary.withValues(alpha: 0.95),
-                      palette.baseDark.withValues(alpha: 0.98),
-                      palette.baseDark,
-                    ],
-                    stops: const [0.0, 0.55, 1.0],
-                  ),
-                ),
-              ),
-            ),
-
-            // Layer 2: Multi-spot Ambient Radial Lighting
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _AmbientRadialPainter(
-                  primaryColor: palette.secondary,
-                  accentColor: palette.accent,
-                  variant: waveVariant,
-                ),
-              ),
-            ),
-
-            // Layer 3: Fluid Organic Wave Curves & Luminous Crests
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _FluidWavePainter(
-                  palette: palette,
-                  variant: waveVariant,
-                ),
-              ),
-            ),
-
-            // Layer 3.5: Translucent Floating Glass Mosaic Texture Overlay
-            if (enableGlassMosaic)
+    final Widget card = RepaintBoundary(
+      child: Container(
+        width: width,
+        height: height,
+        margin: margin,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: enableGlow
+              ? AppDepth.glow(palette.glowColor, opacity: shadowOpacity)
+              : AppDepth.ambient,
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            children: [
+              // Layer 1: Deep tonal base gradient.
               Positioned.fill(
-                child: GlassMosaicOverlay(
-                  variant: waveVariant,
-                  theme: _getMosaicTheme(category),
-                  primaryTint: palette.accent,
-                ),
-              ),
-
-            // Layer 4: Text Contrast Scrim / Soft Readability Protection
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.18),
-                      Colors.black.withValues(alpha: 0.32),
-                    ],
-                    stops: const [0.0, 0.6, 1.0],
-                  ),
-                ),
-              ),
-            ),
-
-            // Layer 5: Card Content
-            Padding(
-              padding: padding ?? const EdgeInsets.all(16),
-              child: child,
-            ),
-
-            // Layer 6: Subtle Category-Tinted Glass Border
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: palette.borderColor.withValues(alpha: borderOpacity),
-                      width: 1.0,
+                    gradient: LinearGradient(
+                      begin: _getBaseBegin(waveVariant),
+                      end: _getBaseEnd(waveVariant),
+                      colors: [
+                        Color.lerp(palette.primary, palette.baseDark, 0.15)!,
+                        palette.baseDark,
+                      ],
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+
+              // Layer 2: Soft top light for a lit glass edge.
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(gradient: AppDepth.topSheen),
+                ),
+              ),
+
+              // Layer 3: Ambient radial lighting.
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _AmbientRadialPainter(
+                    primaryColor: palette.secondary,
+                    accentColor: palette.accent,
+                    variant: waveVariant,
+                  ),
+                ),
+              ),
+
+              // Layer 4: Single restrained organic wave ribbon.
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _FluidWavePainter(
+                    palette: palette,
+                    variant: waveVariant,
+                  ),
+                ),
+              ),
+
+              // Layer 5: Barely-there floating glass mosaic tiles.
+              if (enableGlassMosaic)
+                Positioned.fill(
+                  child: GlassMosaicOverlay(
+                    variant: waveVariant,
+                    theme: _getMosaicTheme(category),
+                    primaryTint: palette.accent,
+                    opacityMultiplier: 0.42,
+                    density: 0.7,
+                  ),
+                ),
+
+              // Layer 6: Readability scrim at the bottom edge.
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.06),
+                        Colors.black.withValues(alpha: 0.22),
+                      ],
+                      stops: const [0.0, 0.62, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Layer 7: Card content.
+              Padding(
+                padding: padding ?? const EdgeInsets.all(16),
+                child: child,
+              ),
+
+              // Layer 8: Fine category-tinted glass border.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.all(
+                        color: palette.borderColor
+                            .withValues(alpha: borderOpacity),
+                        width: 1.0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Layer 9: Specular highlight along the top edge.
+              Positioned(
+                top: 0,
+                left: 20,
+                right: 20,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 1,
+                    decoration: const BoxDecoration(
+                      gradient: AppDepth.topHighlightLine,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
 
     if (onTap != null) {
-      return GestureDetector(
+      return SquadPressable(
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: content,
+        pressedScale: enablePressScale ? 0.975 : 1.0,
+        semanticLabel: semanticLabel,
+        child: card,
       );
     }
 
-    return content;
+    return card;
   }
 
   GlassMosaicTheme _getMosaicTheme(PremiumCardCategory cat) {
@@ -351,7 +365,7 @@ class PremiumGradientCard extends StatelessWidget {
   }
 }
 
-/// Paints ambient radial glows behind the waves to create liquid depth.
+/// Paints soft ambient radial glows behind the content to create depth.
 class _AmbientRadialPainter extends CustomPainter {
   final Color primaryColor;
   final Color accentColor;
@@ -365,57 +379,45 @@ class _AmbientRadialPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
+    final Rect rect = Offset.zero & size;
 
-    // First radial glow (top/corner focal point)
     final Offset center1;
-    final double radius1;
     switch (variant % 3) {
       case 1:
-        center1 = Offset(size.width * 0.85, size.height * 0.15);
-        radius1 = size.width * 0.70;
+        center1 = Offset(size.width * 0.88, size.height * 0.10);
         break;
       case 2:
-        center1 = Offset(size.width * 0.20, size.height * 0.10);
-        radius1 = size.width * 0.65;
+        center1 = Offset(size.width * 0.12, size.height * 0.08);
         break;
       default:
-        center1 = Offset(size.width * 0.90, size.height * 0.25);
-        radius1 = size.width * 0.80;
+        center1 = Offset(size.width * 0.92, size.height * 0.18);
     }
 
-    final paint1 = Paint()
+    final Paint paint1 = Paint()
       ..shader = RadialGradient(
         center: Alignment(
           (center1.dx / size.width) * 2 - 1,
           (center1.dy / size.height) * 2 - 1,
         ),
-        radius: radius1 / size.width,
+        radius: 0.82,
         colors: [
-          primaryColor.withValues(alpha: 0.32),
-          primaryColor.withValues(alpha: 0.10),
+          primaryColor.withValues(alpha: 0.26),
+          primaryColor.withValues(alpha: 0.08),
           Colors.transparent,
         ],
-        stops: const [0.0, 0.45, 1.0],
+        stops: const [0.0, 0.48, 1.0],
       ).createShader(rect);
-
     canvas.drawRect(rect, paint1);
 
-    // Second soft ambient glow near opposite side
-    final center2 = Offset(size.width * 0.10, size.height * 0.85);
-    final paint2 = Paint()
+    final Paint paint2 = Paint()
       ..shader = RadialGradient(
-        center: Alignment(
-          (center2.dx / size.width) * 2 - 1,
-          (center2.dy / size.height) * 2 - 1,
-        ),
-        radius: 0.6,
+        center: const Alignment(-0.85, 0.9),
+        radius: 0.75,
         colors: [
-          accentColor.withValues(alpha: 0.18),
+          accentColor.withValues(alpha: 0.16),
           Colors.transparent,
         ],
       ).createShader(rect);
-
     canvas.drawRect(rect, paint2);
   }
 
@@ -427,7 +429,7 @@ class _AmbientRadialPainter extends CustomPainter {
   }
 }
 
-/// Paints organic fluid wave shapes and luminous curved crests.
+/// Paints one soft flowing wave ribbon and a luminous crest line.
 class _FluidWavePainter extends CustomPainter {
   final CardGradientPalette palette;
   final int variant;
@@ -439,216 +441,64 @@ class _FluidWavePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final v = variant % 4;
+    final double w = size.width;
+    final double h = size.height;
+    final int v = variant % 4;
 
-    // Wave 1: Broad fluid organic background wave
-    final path1 = Path();
-    final Paint wavePaint1 = Paint()..style = PaintingStyle.fill;
-    final Paint strokePaint1 = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    if (v == 0) {
-      // Diagonal fluid wave from top-right sweeping through center-bottom
-      path1.moveTo(w * 0.30, 0);
-      path1.cubicTo(
-        w * 0.65, h * 0.35,
-        w * 0.45, h * 0.75,
-        w * 1.05, h * 0.90,
-      );
-      path1.lineTo(w, h);
-      path1.lineTo(w, 0);
-      path1.close();
-
-      wavePaint1.shader = LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [
-          palette.secondary.withValues(alpha: 0.28),
-          palette.primary.withValues(alpha: 0.12),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.60, 1.0],
-      ).createShader(Offset.zero & size);
-
-      strokePaint1.shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomRight,
-        colors: [
-          palette.accent.withValues(alpha: 0.40),
-          palette.accent.withValues(alpha: 0.08),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-    } else if (v == 1) {
-      // S-curve sweeping from bottom-left up to top-right
-      path1.moveTo(0, h * 0.85);
-      path1.cubicTo(
-        w * 0.35, h * 0.95,
-        w * 0.50, h * 0.40,
-        w, h * 0.35,
-      );
-      path1.lineTo(w, 0);
-      path1.lineTo(0, 0);
-      path1.close();
-
-      wavePaint1.shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          palette.secondary.withValues(alpha: 0.25),
-          palette.accent.withValues(alpha: 0.10),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-      strokePaint1.shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [
-          palette.accent.withValues(alpha: 0.45),
-          palette.accent.withValues(alpha: 0.10),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-    } else if (v == 2) {
-      // Gentle convex billow from bottom
-      path1.moveTo(0, h * 0.55);
-      path1.cubicTo(
-        w * 0.30, h * 0.30,
-        w * 0.70, h * 0.70,
-        w, h * 0.45,
-      );
-      path1.lineTo(w, h);
-      path1.lineTo(0, h);
-      path1.close();
-
-      wavePaint1.shader = LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-        colors: [
-          palette.secondary.withValues(alpha: 0.24),
-          palette.primary.withValues(alpha: 0.08),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-      strokePaint1.shader = LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [
-          palette.accent.withValues(alpha: 0.40),
-          palette.accent.withValues(alpha: 0.05),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-    } else {
-      // Smooth diagonal arc cutting across bottom-right
-      path1.moveTo(w * 0.15, h);
-      path1.cubicTo(
-        w * 0.40, h * 0.50,
-        w * 0.75, h * 0.60,
-        w, h * 0.20,
-      );
-      path1.lineTo(w, h);
-      path1.close();
-
-      wavePaint1.shader = LinearGradient(
-        begin: Alignment.bottomRight,
-        end: Alignment.topLeft,
-        colors: [
-          palette.secondary.withValues(alpha: 0.30),
-          palette.accent.withValues(alpha: 0.12),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-      strokePaint1.shader = LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-        colors: [
-          palette.accent.withValues(alpha: 0.45),
-          palette.accent.withValues(alpha: 0.08),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
+    final Path wave = Path();
+    switch (v) {
+      case 0:
+        wave.moveTo(w * 0.25, 0);
+        wave.cubicTo(
+            w * 0.72, h * 0.32, w * 0.42, h * 0.78, w * 1.06, h * 0.84);
+        wave.lineTo(w, 0);
+        break;
+      case 1:
+        wave.moveTo(0, h * 0.88);
+        wave.cubicTo(w * 0.36, h * 0.98, w * 0.56, h * 0.44, w, h * 0.32);
+        wave.lineTo(w, 0);
+        wave.lineTo(0, 0);
+        break;
+      case 2:
+        wave.moveTo(0, h * 0.62);
+        wave.cubicTo(w * 0.32, h * 0.34, w * 0.68, h * 0.74, w, h * 0.42);
+        wave.lineTo(w, h);
+        wave.lineTo(0, h);
+        break;
+      default:
+        wave.moveTo(w * 0.12, h);
+        wave.cubicTo(w * 0.40, h * 0.52, w * 0.78, h * 0.62, w, h * 0.16);
+        wave.lineTo(w, h);
     }
+    wave.close();
 
-    canvas.drawPath(path1, wavePaint1);
-    canvas.drawPath(path1, strokePaint1);
+    final Paint fill = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          palette.secondary.withValues(alpha: 0.22),
+          palette.accent.withValues(alpha: 0.07),
+          Colors.transparent,
+        ],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(wave, fill);
 
-    // Wave 2: Secondary subtle translucent wave ribbon for liquid layered depth
-    final path2 = Path();
-    final Paint wavePaint2 = Paint()..style = PaintingStyle.fill;
-    final Paint strokePaint2 = Paint()
+    final Paint crest = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-
-    if (v == 0 || v == 2) {
-      path2.moveTo(0, h * 0.35);
-      path2.cubicTo(
-        w * 0.40, h * 0.15,
-        w * 0.65, h * 0.55,
-        w, h * 0.30,
-      );
-      path2.lineTo(w, 0);
-      path2.lineTo(0, 0);
-      path2.close();
-
-      wavePaint2.shader = LinearGradient(
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          palette.accent.withValues(alpha: 0.12),
-          palette.secondary.withValues(alpha: 0.04),
+          palette.accent.withValues(alpha: 0.34),
+          palette.accent.withValues(alpha: 0.06),
           Colors.transparent,
         ],
       ).createShader(Offset.zero & size);
-
-      strokePaint2.shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          palette.accent.withValues(alpha: 0.28),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-    } else {
-      path2.moveTo(w * 0.40, h);
-      path2.cubicTo(
-        w * 0.60, h * 0.65,
-        w * 0.85, h * 0.80,
-        w, h * 0.60,
-      );
-      path2.lineTo(w, h);
-      path2.close();
-
-      wavePaint2.shader = LinearGradient(
-        begin: Alignment.bottomRight,
-        end: Alignment.topLeft,
-        colors: [
-          palette.accent.withValues(alpha: 0.14),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-      strokePaint2.shader = LinearGradient(
-        begin: Alignment.bottomRight,
-        end: Alignment.topLeft,
-        colors: [
-          palette.accent.withValues(alpha: 0.30),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-    }
-
-    canvas.drawPath(path2, wavePaint2);
-    canvas.drawPath(path2, strokePaint2);
+    canvas.drawPath(wave, crest);
   }
 
   @override

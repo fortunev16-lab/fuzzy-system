@@ -82,63 +82,67 @@ class _SlidingBackgroundState extends State<SlidingBackground>
         final totalWidth = screenWidth + extraWidth;
 
         // 1. Continuous idle ambient pan left & right (smooth sine movement)
-        final ambientPan = (math.sin(_animation.value * math.pi * 2) * 0.5 + 0.5) * (extraWidth * 0.35);
+        final ambientPan =
+            (math.sin(_animation.value * math.pi * 2) * 0.5 + 0.5) *
+                (extraWidth * 0.35);
 
         // 2. Synchronized page swipe movement (swipe between tabs shifts background)
         final swipeShift = (_pageOffset * (extraWidth * 0.20));
 
-        // Calculate total horizontal offset and clamp safely
         double totalXShift = -(ambientPan + swipeShift);
         if (totalXShift < -extraWidth) totalXShift = -extraWidth;
         if (totalXShift > 0) totalXShift = 0;
 
         return Stack(
           children: [
-            // Base background container color while image loads
-            Container(color: const Color(0xFF070C1B)),
+            // Deep ink canvas behind everything.
+            const ColoredBox(color: Color(0xFF05080F)),
 
-            // Panning Background Image
+            // Panning atmospheric artwork.
             Positioned(
               left: totalXShift,
               top: 0,
               bottom: 0,
               width: totalWidth,
-              child: Image.network(
-                _bgImageUrl,
-                fit: BoxFit.cover,
-                height: screenHeight,
-                alignment: Alignment.centerLeft,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF070C1B), Color(0xFF0F1A36), Color(0xFF0A0F22)],
+              child: Opacity(
+                opacity: 0.55,
+                child: Image.network(
+                  _bgImageUrl,
+                  fit: BoxFit.cover,
+                  height: screenHeight,
+                  alignment: Alignment.centerLeft,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF05080F),
+                          Color(0xFF0B162C),
+                          Color(0xFF080D1C),
+                        ],
+                      ),
                     ),
                   ),
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return const SizedBox.shrink();
+                  },
                 ),
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return AnimatedOpacity(
-                    opacity: 0.4,
-                    duration: const Duration(milliseconds: 300),
-                    child: child,
-                  );
-                },
               ),
             ),
 
-            // Dark Vignette & Atmospheric Overlay for high UI readability
+            // Vertical tonal veil keeps foreground content readable.
             Positioned.fill(
-              child: Container(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      const Color(0xFF070C1B).withValues(alpha: 0.60),
-                      const Color(0xFF0B142B).withValues(alpha: 0.40),
-                      const Color(0xFF070C1B).withValues(alpha: 0.70),
+                      const Color(0xFF05080F).withValues(alpha: 0.74),
+                      const Color(0xFF070E1E).withValues(alpha: 0.58),
+                      const Color(0xFF05080F).withValues(alpha: 0.82),
                     ],
                     stops: const [0.0, 0.5, 1.0],
                   ),
@@ -146,25 +150,30 @@ class _SlidingBackgroundState extends State<SlidingBackground>
               ),
             ),
 
-            // Subtle Neon Glow Overlay for Atmospheric Depth
+            // Soft aurora glow that drifts with the ambient animation.
             Positioned.fill(
               child: IgnorePointer(
-                child: Container(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
-                      center: Alignment(0.3 * math.sin(_animation.value * math.pi), -0.2),
-                      radius: 1.2,
+                      center: Alignment(
+                        0.2 * math.sin(_animation.value * math.pi),
+                        -0.55,
+                      ),
+                      radius: 1.25,
                       colors: [
-                        const Color(0xFF06B6D4).withValues(alpha: 0.08),
+                        const Color(0xFF2DD4E8).withValues(alpha: 0.10),
+                        const Color(0xFF6D5DF6).withValues(alpha: 0.05),
                         Colors.transparent,
                       ],
+                      stops: const [0.0, 0.45, 1.0],
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Main Screen Content
+            // Main screen content.
             if (child != null) child,
           ],
         );

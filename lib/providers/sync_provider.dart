@@ -11,6 +11,7 @@ import '../services/notification_service.dart';
 class SyncProvider with ChangeNotifier {
   bool _isActive = false;
   bool _isInitializing = false;
+  bool _isReady = false;
   bool _legalConsentGiven = false;
   bool _isOptimized = false;
   bool _celebrationShown = false;
@@ -30,6 +31,7 @@ class SyncProvider with ChangeNotifier {
 
   bool get isActive => _isActive;
   bool get isInitializing => _isInitializing;
+  bool get isReady => _isReady;
   bool get legalConsentGiven => _legalConsentGiven;
   bool get isOptimized => _isOptimized;
   bool get celebrationShown => _celebrationShown;
@@ -162,6 +164,7 @@ class SyncProvider with ChangeNotifier {
     } catch (e) {
       debugPrint("SYSLOG: Application Context: Initialization exception: $e");
     }
+    _isReady = true;
     notifyListeners();
   }
 

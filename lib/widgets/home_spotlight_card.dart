@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/pulse_analytics_service.dart';
+import '../theme/app_theme.dart';
 import 'champion_spotlight_dialog.dart';
 import 'glass_mosaic_texture.dart';
+import 'skeleton.dart';
+import 'squad_button.dart';
 
 enum _ProjectLinkType { music, app, social, web }
 
@@ -46,27 +49,27 @@ class _RankPalette {
 
 const _RankPalette _palette1 = _RankPalette(
   gradientStart: Color(0xFF4A3A0C),
-  gradientEnd: Color(0xFF14181C),
-  borderColor: Color(0xFFD97706),
-  rankTextColor: Color(0xFFFBBF24),
+  gradientEnd: Color(0xFF12161C),
+  borderColor: Color(0xFFD9A441),
+  rankTextColor: Color(0xFFF7C873),
   glowColor: Color(0xFFF59E0B),
   mosaicTheme: GlassMosaicTheme.goldAmber,
 );
 
 const _RankPalette _palette2 = _RankPalette(
-  gradientStart: Color(0xFF2B3947),
-  gradientEnd: Color(0xFF101A28),
-  borderColor: Color(0xFF94A3B8),
-  rankTextColor: Color(0xFFCBD5E1),
+  gradientStart: Color(0xFF28394B),
+  gradientEnd: Color(0xFF0E1724),
+  borderColor: Color(0xFF8FA3BF),
+  rankTextColor: Color(0xFFD6E0EE),
   glowColor: Color(0xFF64748B),
   mosaicTheme: GlassMosaicTheme.deepBlue,
 );
 
 const _RankPalette _palette3 = _RankPalette(
-  gradientStart: Color(0xFF4A2A1A),
-  gradientEnd: Color(0xFF161A24),
-  borderColor: Color(0xFFF97316),
-  rankTextColor: Color(0xFFFB923C),
+  gradientStart: Color(0xFF43301E),
+  gradientEnd: Color(0xFF121620),
+  borderColor: Color(0xFFC9854A),
+  rankTextColor: Color(0xFFF0AE6E),
   glowColor: Color(0xFFEA580C),
   mosaicTheme: GlassMosaicTheme.goldAmber,
 );
@@ -84,7 +87,8 @@ class HomeSpotlightCard extends StatefulWidget {
   State<HomeSpotlightCard> createState() => _HomeSpotlightCardState();
 }
 
-class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKeepAliveClientMixin {
+class _HomeSpotlightCardState extends State<HomeSpotlightCard>
+    with AutomaticKeepAliveClientMixin {
   late Stream<DatabaseEvent> _spotlightStream;
   late final PageController _pageController;
   int _currentPage = 0;
@@ -98,7 +102,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(viewportFraction: 0.86);
+    _pageController = PageController(viewportFraction: 0.88);
     _spotlightStream = PulseAnalyticsService().getTop3SpotlightsStream();
   }
 
@@ -135,7 +139,8 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
                 final key = 'rank_$r';
                 if (rootMap.containsKey(key) && rootMap[key] is Map) {
                   final item = Map<String, dynamic>.from(rootMap[key] as Map);
-                  if (PulseAnalyticsService.isSpotlightActive(item, nowMs: now)) {
+                  if (PulseAnalyticsService.isSpotlightActive(item,
+                      nowMs: now)) {
                     rankSpotlights[r] = item;
                   }
                 }
@@ -147,7 +152,10 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
           _hasLoadedOnce = true;
         }
 
-        final bool isWaitingWithoutCache = !snapshot.hasData && !_hasLoadedOnce;
+        final bool isWaitingWithoutCache =
+            snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData &&
+                !_hasLoadedOnce;
         final Map<int, Map<String, dynamic>> effectiveSpotlights =
             snapshot.hasData ? rankSpotlights : (_cachedSpotlights ?? {});
 
@@ -184,22 +192,24 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
                 },
               ),
             ),
-
-            const SizedBox(height: 10),
-
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(3, (index) {
                 final isActive = _currentPage == index;
                 final palette = _paletteFor(index + 1);
                 return AnimatedContainer(
-                  duration: const Duration(milliseconds: 280),
+                  duration: AppMotion.reduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
                   curve: Curves.easeOut,
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: isActive ? 24 : 6,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: isActive ? 22 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: isActive ? palette.rankTextColor : Colors.white.withValues(alpha: 0.30),
+                    color: isActive
+                        ? palette.rankTextColor
+                        : Colors.white.withValues(alpha: 0.24),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );
@@ -212,7 +222,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
   }
 
   Widget _buildLoadingSkeletonCard(int rank) {
-    final palette = _paletteFor(rank);
+    final _RankPalette palette = _paletteFor(rank);
 
     return Container(
       decoration: BoxDecoration(
@@ -221,58 +231,64 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
           end: Alignment.bottomRight,
           colors: [palette.gradientStart, palette.gradientEnd],
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         border: Border.all(
-          color: palette.borderColor.withValues(alpha: 0.3),
-          width: 1.2,
+          color: palette.borderColor.withValues(alpha: 0.24),
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: palette.glowColor.withValues(alpha: 0.1),
-            blurRadius: 16,
-            spreadRadius: -2,
-          ),
-        ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         child: Stack(
           children: [
-            Positioned.fill(
-              child: GlassMosaicOverlay(
-                variant: rank,
-                theme: palette.mosaicTheme,
-                primaryTint: palette.rankTextColor,
-                opacityMultiplier: 0.6,
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppDepth.topSheen),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(palette.rankTextColor),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: palette.rankTextColor.withValues(alpha: 0.10),
+                    ),
+                    child: SquadSkeleton(
+                      width: 30,
+                      height: 30,
+                      shape: BoxShape.circle,
+                      color: palette.rankTextColor,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
+                  SquadSkeleton(
+                    width: 150,
+                    height: 12,
+                    borderRadius: 6,
+                    color: palette.rankTextColor,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  SquadSkeleton(
+                    width: 112,
+                    height: 10,
+                    borderRadius: 5,
+                    color: palette.rankTextColor,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
                     "SYNCING SPOTLIGHT #$rank...",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: palette.rankTextColor.withValues(alpha: 0.8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
+                      color: palette.rankTextColor.withValues(alpha: 0.85),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "Connecting to My Squad Network...",
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
                   ),
                 ],
               ),
@@ -294,29 +310,50 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
           end: Alignment.bottomRight,
           colors: [palette.gradientStart, palette.gradientEnd],
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         border: Border.all(
-          color: palette.borderColor.withValues(alpha: 0.5),
-          width: 1.2,
+          color: palette.borderColor.withValues(alpha: 0.30),
+          width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: palette.glowColor.withValues(alpha: 0.15),
-            blurRadius: 16,
-            spreadRadius: -2,
+            color: palette.glowColor.withValues(alpha: 0.12),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         child: Stack(
           children: [
+            Positioned(
+              right: -60,
+              top: -60,
+              child: IgnorePointer(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        palette.rankTextColor.withValues(alpha: 0.26),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Positioned.fill(
               child: GlassMosaicOverlay(
                 variant: rank,
                 theme: palette.mosaicTheme,
                 primaryTint: palette.rankTextColor,
-                opacityMultiplier: 0.8,
+                opacityMultiplier: 0.45,
+                density: 0.7,
               ),
             ),
             Padding(
@@ -325,47 +362,54 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard> with AutomaticKee
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: 62,
+                    height: 62,
                     decoration: BoxDecoration(
-                      color: palette.rankTextColor.withValues(alpha: 0.15),
+                      color: palette.rankTextColor.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: palette.rankTextColor.withValues(alpha: 0.24),
+                      ),
                     ),
-                    child: Icon(Icons.add_a_photo_rounded, color: palette.rankTextColor, size: 32),
+                    child: Icon(
+                      Icons.add_a_photo_rounded,
+                      color: palette.rankTextColor,
+                      size: 26,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(
                     "SPOTLIGHT #$rank OPEN",
                     style: TextStyle(
                       color: palette.rankTextColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
+                  const SizedBox(height: 5),
+                  const Text(
                     "Feature your song, game, or project globally for 24h!",
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 18),
-                  ElevatedButton(
+                  SquadPrimaryButton(
+                    label: "Book spotlight #$rank ($priceLabel)",
+                    trailingIcon: Icons.arrow_outward_rounded,
+                    height: 48,
+                    colors: [palette.rankTextColor, palette.borderColor],
                     onPressed: () {
-                      showDialog(
+                      showDialog<void>(
                         context: context,
-                        builder: (_) => ChampionSpotlightDialog(initialRank: rank),
+                        builder: (_) =>
+                            ChampionSpotlightDialog(initialRank: rank),
                       );
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: palette.rankTextColor,
-                      foregroundColor: Colors.black,
-                      minimumSize: const Size(double.infinity, 46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    child: Text(
-                      "BOOK SPOTLIGHT #$rank ($priceLabel) 🚀",
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                    ),
                   ),
                 ],
               ),
@@ -390,7 +434,7 @@ class ChampionSpotlightCard extends StatelessWidget {
   });
 
   String get _badgeTitle {
-    if (rank == 1) return 'SPOTLIGHT #1 CHAMPION 👑';
+    if (rank == 1) return 'SPOTLIGHT #1 CHAMPION';
     if (rank == 2) return 'SPOTLIGHT #2 FEATURE';
     return 'SPOTLIGHT #3 FEATURE';
   }
@@ -402,8 +446,8 @@ class ChampionSpotlightCard extends StatelessWidget {
   }
 
   double get _imageRotation {
-    if (rank == 2) return 0.05;
-    return -0.07;
+    if (rank == 2) return 0.04;
+    return -0.04;
   }
 
   Future<void> _launch(String url) async {
@@ -419,7 +463,7 @@ class ChampionSpotlightCard extends StatelessWidget {
     if (imageUrl != null && imageUrl.startsWith('data:image')) {
       try {
         final bytes = base64Decode(imageUrl.split(',').last);
-        inner = Image.memory(bytes, fit: BoxFit.cover, width: 96, height: 96);
+        inner = Image.memory(bytes, fit: BoxFit.cover, width: 92, height: 92);
       } catch (_) {
         inner = _imagePlaceholder(tint);
       }
@@ -427,12 +471,24 @@ class ChampionSpotlightCard extends StatelessWidget {
       inner = Image.network(
         imageUrl,
         fit: BoxFit.cover,
-        width: 96,
-        height: 96,
+        width: 92,
+        height: 92,
         errorBuilder: (_, __, ___) => _imagePlaceholder(tint),
-        loadingBuilder: (_, child, progress) {
-          if (progress == null) return child;
-          return _imagePlaceholder(tint);
+        frameBuilder: (context, child, frame, wasSync) {
+          if (wasSync) return child;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (frame == null) _imagePlaceholder(tint),
+              AnimatedOpacity(
+                opacity: frame == null ? 0.0 : 1.0,
+                duration: AppMotion.reduceMotion(context)
+                    ? Duration.zero
+                    : AppMotion.medium,
+                child: child,
+              ),
+            ],
+          );
         },
       );
     } else {
@@ -442,24 +498,24 @@ class ChampionSpotlightCard extends StatelessWidget {
     return Transform.rotate(
       angle: _imageRotation,
       child: Container(
-        width: 96,
-        height: 96,
+        width: 92,
+        height: 92,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.20),
-            width: 1.2,
+            color: Colors.white.withValues(alpha: 0.16),
+            width: 1,
           ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 12,
+              blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: inner,
         ),
       ),
@@ -468,84 +524,53 @@ class ChampionSpotlightCard extends StatelessWidget {
 
   Widget _imagePlaceholder(Color tint) {
     return Container(
-      width: 96,
-      height: 96,
+      width: 92,
+      height: 92,
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(16),
+        color: tint.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Center(
-        child: Icon(Icons.image_rounded, color: tint.withValues(alpha: 0.5), size: 32),
+        child: Icon(
+          Icons.image_rounded,
+          color: tint.withValues(alpha: 0.45),
+          size: 30,
+        ),
       ),
     );
   }
 
-  Widget _buildCTAButton(_ProjectLinkType type, String? linkUrl, Color rankColor) {
+  Widget _buildCTAButton(_ProjectLinkType type, String? linkUrl) {
     final bool enabled = linkUrl != null && linkUrl.isNotEmpty;
     final String safeUrl = linkUrl ?? '';
 
-    Widget buttonContent;
+    final String label;
+    final IconData icon;
     switch (type) {
       case _ProjectLinkType.music:
-        buttonContent = _ctaRow(label: 'Listen on Spotify', icon: Icons.music_note_rounded);
+        label = 'Listen on Spotify';
+        icon = Icons.music_note_rounded;
         break;
       case _ProjectLinkType.app:
-        buttonContent = _ctaRow(label: 'Try on Google Play', icon: Icons.play_arrow_rounded);
+        label = 'Try on Google Play';
+        icon = Icons.play_arrow_rounded;
         break;
       case _ProjectLinkType.social:
-        buttonContent = _ctaRow(label: 'Follow on Social', icon: Icons.camera_alt_rounded);
+        label = 'Follow on Social';
+        icon = Icons.camera_alt_rounded;
         break;
       case _ProjectLinkType.web:
-        buttonContent = _ctaRow(label: 'Open Project', icon: Icons.language_rounded);
+        label = 'Open Project';
+        icon = Icons.language_rounded;
         break;
     }
 
-    return Opacity(
-      opacity: enabled ? 1.0 : 0.45,
-      child: Material(
-        color: const Color(0xFF06B6D4),
-        borderRadius: BorderRadius.circular(48),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(48),
-          onTap: enabled ? () => _launch(safeUrl) : null,
-          child: SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: Center(
-              child: DefaultTextStyle(
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.4,
-                ),
-                child: buttonContent,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _ctaRow({required String label, required IconData icon}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 16, color: Colors.black),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Icon(Icons.open_in_new_rounded, size: 12, color: Colors.black.withValues(alpha: 0.7)),
-      ],
+    return SquadPrimaryButton(
+      label: label,
+      trailingIcon: icon,
+      height: 44,
+      borderRadius: 14,
+      onPressed: enabled ? () => _launch(safeUrl) : null,
     );
   }
 
@@ -554,12 +579,16 @@ class ChampionSpotlightCard extends StatelessWidget {
     final palette = _paletteFor(rank);
 
     final String extractedName = PulseAnalyticsService.extractNickname(data);
-    final String winnerHandle = extractedName.isNotEmpty ? extractedName : (data?['winnerHandle'] as String? ?? 'Squad Member');
+    final String winnerHandle = extractedName.isNotEmpty
+        ? extractedName
+        : (data?['winnerHandle'] as String? ?? 'Squad Member');
     final String country = (data?['country'] as String? ?? 'XX').toUpperCase();
     final String shoutout = data?['shoutout'] as String? ?? '';
 
-    final String? projectImageUrl = data?['projectImageUrl'] as String? ?? data?['imageUrl'] as String?;
-    final String? projectLinkUrl = data?['projectLinkUrl'] as String? ?? data?['externalLink'] as String?;
+    final String? projectImageUrl =
+        data?['projectImageUrl'] as String? ?? data?['imageUrl'] as String?;
+    final String? projectLinkUrl =
+        data?['projectLinkUrl'] as String? ?? data?['externalLink'] as String?;
     final String? projectLinkTypeRaw = data?['projectLinkType'] as String?;
     final String? projectTitle = data?['projectTitle'] as String?;
     final String? projectCategory = data?['projectCategory'] as String?;
@@ -573,35 +602,62 @@ class ChampionSpotlightCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [palette.gradientStart, palette.gradientEnd],
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         border: Border.all(
-          color: palette.borderColor.withValues(alpha: 0.6),
-          width: 1.2,
+          color: palette.borderColor.withValues(alpha: 0.42),
+          width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: palette.glowColor.withValues(alpha: 0.22),
-            blurRadius: 18,
-            spreadRadius: -2,
+            color: palette.glowColor.withValues(alpha: 0.16),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         child: Stack(
           children: [
+            Positioned(
+              right: -70,
+              top: -80,
+              child: IgnorePointer(
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        palette.rankTextColor.withValues(alpha: 0.22),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Positioned.fill(
               child: GlassMosaicOverlay(
                 variant: rank,
                 theme: palette.mosaicTheme,
                 primaryTint: palette.rankTextColor,
-                opacityMultiplier: 0.9,
+                opacityMultiplier: 0.42,
+                density: 0.7,
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppDepth.topSheen),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -611,16 +667,20 @@ class ChampionSpotlightCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(_rankIcon, color: palette.rankTextColor, size: 16),
+                            Icon(
+                              _rankIcon,
+                              color: palette.rankTextColor,
+                              size: 16,
+                            ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 _badgeTitle,
                                 style: TextStyle(
                                   color: palette.rankTextColor,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.4,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.1,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -628,30 +688,36 @@ class ChampionSpotlightCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(20),
+                          color: Colors.black.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
                         ),
                         child: Text(
                           '${countryFlagBuilder(country)} $country',
                           style: TextStyle(
                             color: palette.rankTextColor,
                             fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildProjectImage(projectImageUrl, palette.rankTextColor),
-                      const SizedBox(width: 16),
+                      _buildProjectImage(
+                          projectImageUrl, palette.rankTextColor),
+                      const SizedBox(width: 15),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,17 +725,22 @@ class ChampionSpotlightCard extends StatelessWidget {
                           children: [
                             if (projectCategory != null) ...[
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: palette.rankTextColor.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: palette.rankTextColor
+                                      .withValues(alpha: 0.14),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.pill),
                                 ),
                                 child: Text(
                                   projectCategory,
                                   style: TextStyle(
                                     color: palette.rankTextColor,
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -680,7 +751,8 @@ class ChampionSpotlightCard extends StatelessWidget {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -688,19 +760,21 @@ class ChampionSpotlightCard extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               '@$winnerHandle',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.60),
-                                fontSize: 11,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 11.5,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             if (shoutout.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
                                 shoutout,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.50),
-                                  fontSize: 11,
-                                  fontStyle: FontStyle.italic,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11.5,
+                                  height: 1.35,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -711,9 +785,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 18),
-                  _buildCTAButton(linkType, projectLinkUrl, palette.rankTextColor),
+                  _buildCTAButton(linkType, projectLinkUrl),
                 ],
               ),
             ),

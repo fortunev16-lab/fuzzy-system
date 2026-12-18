@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -11,7 +12,8 @@ class MySquadSplash extends StatefulWidget {
   State<MySquadSplash> createState() => _MySquadSplashState();
 }
 
-class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProviderStateMixin {
+class _MySquadSplashState extends State<MySquadSplash>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   String _loadingText = "Joining the Squad...";
 
@@ -27,21 +29,35 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
     _startTextSequence();
   }
 
+  bool _completed = false;
+
   void _startTextSequence() async {
-    final texts = [
+    const List<String> texts = [
       "Joining the Squad...",
       "Syncing with Friends...",
-      "Preparing the Community...",
-      "Welcome to the Squad."
+      "Welcome to the Squad.",
     ];
 
-    for (var text in texts) {
+    for (final String text in texts) {
       if (!mounted) return;
       setState(() => _loadingText = text);
-      await Future.delayed(const Duration(milliseconds: 1200));
+      await Future.delayed(const Duration(milliseconds: 430));
     }
 
+    if (!mounted || _completed) return;
+    _completed = true;
     widget.onComplete();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduceMotion(context)) {
+      _animController.stop();
+      _animController.value = 0;
+    } else if (!_animController.isAnimating) {
+      _animController.repeat();
+    }
   }
 
   @override
@@ -54,9 +70,13 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final size = media.size;
+    final bool compact = size.height < 640 || size.width > size.height;
+    final double topPad = media.padding.top;
+    final double bottomPad = media.padding.bottom;
+    final bool reduce = AppMotion.reduceMotion(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0F2C),
+      backgroundColor: const Color(0xFF05080F),
       body: Stack(
         children: [
           // 1. Full-screen Vertical Gradient Background
@@ -67,9 +87,9 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xFF0F2557), // Top
-                    Color(0xFF231A63), // Middle
-                    Color(0xFF0A0F2C), // Bottom
+                    Color(0xFF0C1C35), // Top
+                    Color(0xFF101430), // Middle
+                    Color(0xFF05080F), // Bottom
                   ],
                   stops: [0.0, 0.5, 1.0],
                 ),
@@ -77,7 +97,7 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
             ),
           ),
 
-          // 2. Three Blurred Glow Circles (Teal top-left, Fuchsia right-middle, Indigo bottom-left)
+          // 2. Three soft aurora glow circles.
           Positioned(
             top: size.height * 0.05,
             left: -size.width * 0.15,
@@ -88,7 +108,7 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                 height: size.width * 0.65,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF2DD4BF).withValues(alpha: 0.20),
+                  color: const Color(0xFF2DD4E8).withValues(alpha: 0.16),
                 ),
               ),
             ),
@@ -103,7 +123,7 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                 height: size.width * 0.70,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFFD946EF).withValues(alpha: 0.20),
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
                 ),
               ),
             ),
@@ -118,7 +138,7 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                 height: size.width * 0.60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.30),
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.18),
                 ),
               ),
             ),
@@ -133,7 +153,8 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
               // 9s floating tile loop animation (12px float, 10-deg rotation)
               final double floatCycle = (t % 9.0) / 9.0 * 2 * math.pi;
               final double tileDy = math.sin(floatCycle) * 12.0;
-              final double tileAngle = math.sin(floatCycle) * (10.0 * math.pi / 180.0);
+              final double tileAngle =
+                  math.sin(floatCycle) * (10.0 * math.pi / 180.0);
 
               return Stack(
                 children: [
@@ -173,9 +194,9 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
             },
           ),
 
-          // 4. Crescent Moon (Top Centre, 112x112, 48dp from top)
+          // 4. Crescent Moon (Top Centre, 112x112, below status bar)
           Positioned(
-            top: 48,
+            top: topPad + (compact ? 8 : 28),
             left: (size.width - 112) / 2,
             child: Stack(
               alignment: Alignment.center,
@@ -214,8 +235,10 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
 
                   // Mascot bobbing durations & phases
                   final double dyTealo = math.sin(t * 2 * math.pi / 4.0) * 10.0;
-                  final double dyBerry = math.sin((t + 0.8) * 2 * math.pi / 3.4) * 10.0;
-                  final double dySunny = math.sin((t + 1.6) * 2 * math.pi / 3.8) * 10.0;
+                  final double dyBerry =
+                      math.sin((t + 0.8) * 2 * math.pi / 3.4) * 10.0;
+                  final double dySunny =
+                      math.sin((t + 1.6) * 2 * math.pi / 3.8) * 10.0;
 
                   // Eye blink progress (~every 5s, 200ms duration)
                   double blinkProgress = 0.0;
@@ -225,16 +248,25 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                   }
 
                   // Floating chip bobbing
-                  final double dyStreak = math.sin((t + 0.3) * 2 * math.pi / 3.6) * 6.0;
-                  final double dyRank = math.sin((t + 1.2) * 2 * math.pi / 4.2) * 6.0;
-                  final double dyPoints = math.sin((t + 2.1) * 2 * math.pi / 3.2) * 6.0;
+                  final double dyStreak =
+                      math.sin((t + 0.3) * 2 * math.pi / 3.6) * 6.0;
+                  final double dyRank =
+                      math.sin((t + 1.2) * 2 * math.pi / 4.2) * 6.0;
+                  final double dyPoints =
+                      math.sin((t + 2.1) * 2 * math.pi / 3.2) * 6.0;
 
                   // Loader animated progress (8% -> 64% loop)
-                  final double loaderProgress = 0.08 + 0.56 * ((t % 3.0) / 3.0);
+                  final double loaderProgress =
+                      reduce ? 0.62 : 0.08 + 0.56 * ((t % 3.0) / 3.0);
 
                   return Column(
                     children: [
-                      SizedBox(height: math.max(160.0, size.height * 0.20)),
+                      SizedBox(
+                        height: topPad +
+                            (compact
+                                ? 96.0
+                                : math.max(136.0, size.height * 0.19)),
+                      ),
 
                       // Stat Chips & Mascots Responsive Stage
                       Expanded(
@@ -245,33 +277,35 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                               alignment: Alignment.center,
                               children: [
                                 // Floating Stat Chip: Top-Left (Streak)
-                                Positioned(
-                                  top: 10 + dyStreak,
-                                  left: 16,
-                                  child: _buildGlassChip(
-                                    emoji: "🔥",
-                                    emojiAccent: const Color(0xFFFF6B00),
-                                    title: "1 day streak",
-                                    subtitle: "active",
+                                if (!compact)
+                                  Positioned(
+                                    top: 10 + dyStreak,
+                                    left: 16,
+                                    child: _buildGlassChip(
+                                      emoji: "🔥",
+                                      emojiAccent: const Color(0xFFFF6B00),
+                                      title: "1 day streak",
+                                      subtitle: "active",
+                                    ),
                                   ),
-                                ),
 
                                 // Floating Stat Chip: Top-Right (#1 Spot)
-                                Positioned(
-                                  top: 74 + dyRank,
-                                  right: 16,
-                                  child: _buildGlassChip(
-                                    emoji: "👑",
-                                    emojiAccent: const Color(0xFFFFD700),
-                                    title: "#1 Spot",
-                                    subtitle: "community",
+                                if (!compact)
+                                  Positioned(
+                                    top: 74 + dyRank,
+                                    right: 16,
+                                    child: _buildGlassChip(
+                                      emoji: "👑",
+                                      emojiAccent: const Color(0xFFFFD700),
+                                      title: "#1 Spot",
+                                      subtitle: "community",
+                                    ),
                                   ),
-                                ),
 
                                 // Mascot Trio Stage (Scaled Responsively)
                                 Positioned(
-                                  top: 36,
-                                  bottom: 50,
+                                  top: compact ? 0 : 28,
+                                  bottom: compact ? 4 : 40,
                                   child: FittedBox(
                                     fit: BoxFit.contain,
                                     child: SizedBox(
@@ -288,10 +322,14 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                                               width: 310,
                                               height: 40,
                                               decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(100),
+                                                borderRadius:
+                                                    BorderRadius.circular(100),
                                                 boxShadow: [
                                                   BoxShadow(
-                                                    color: const Color(0xFF2DD4BF).withValues(alpha: 0.20),
+                                                    color:
+                                                        const Color(0xFF2DD4BF)
+                                                            .withValues(
+                                                                alpha: 0.20),
                                                     blurRadius: 36,
                                                     spreadRadius: 10,
                                                   ),
@@ -339,22 +377,23 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                                 ),
 
                                 // Floating Stat Chip: Bottom Center (+2 pts)
-                                Positioned(
-                                  bottom: 0 + dyPoints,
-                                  child: _buildGlassChip(
-                                    emoji: "✨",
-                                    emojiAccent: const Color(0xFF5EEAD4),
-                                    title: "+2 pts",
-                                    subtitle: "squad bonus",
+                                if (!compact)
+                                  Positioned(
+                                    bottom: 0 + dyPoints,
+                                    child: _buildGlassChip(
+                                      emoji: "✨",
+                                      emojiAccent: const Color(0xFF5EEAD4),
+                                      title: "+2 pts",
+                                      subtitle: "squad bonus",
+                                    ),
                                   ),
-                                ),
                               ],
                             );
                           },
                         ),
                       ),
 
-                      const SizedBox(height: 16),
+                      SizedBox(height: compact ? 4 : 12),
 
                       // 6. Title Section ("MY SQUAD" + Tagline)
                       ShaderMask(
@@ -369,35 +408,48 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                         child: Text(
                           "MY SQUAD",
                           style: TextStyle(
-                            fontSize: 44,
+                            fontSize: compact ? 32 : 42,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 5.0,
+                            letterSpacing: compact ? 3.0 : 4.0,
                             color: Colors.white,
                             shadows: [
                               Shadow(
-                                color: const Color(0xFF5EEAD4).withValues(alpha: 0.55),
-                                blurRadius: 24,
+                                color: const Color(0xFF2DD4E8)
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 22,
                               ),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        _loadingText,
-                        style: TextStyle(
-                          color: const Color(0xFFA5F3FC).withValues(alpha: 0.80),
-                          fontSize: 14,
-                          letterSpacing: 0.5,
-                          fontWeight: FontWeight.w600,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          _loadingText,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color:
+                                const Color(0xFFA5F3FC).withValues(alpha: 0.85),
+                            fontSize: 14,
+                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
 
-                      const SizedBox(height: 32),
+                      SizedBox(height: compact ? 14 : 28),
 
                       // 7. Bottom Loader Bar & Subtext Label
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(40, 0, 40, 48),
+                        padding: EdgeInsets.fromLTRB(
+                          compact ? 28 : 40,
+                          0,
+                          compact ? 28 : 40,
+                          bottomPad + (compact ? 12 : 24),
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -418,14 +470,15 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                                     borderRadius: BorderRadius.circular(4),
                                     gradient: const LinearGradient(
                                       colors: [
-                                        Color(0xFF22D3EE),
-                                        Color(0xFF5EEAD4),
-                                        Color(0xFFFCD34D),
+                                        Color(0xFF5FE3F2),
+                                        Color(0xFF2DD4BF),
+                                        Color(0xFFF5B04C),
                                       ],
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF5EEAD4).withValues(alpha: 0.60),
+                                        color: const Color(0xFF5EEAD4)
+                                            .withValues(alpha: 0.60),
                                         blurRadius: 8,
                                         spreadRadius: 1,
                                       ),
@@ -435,10 +488,10 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Text(
+                            const Text(
                               "GATHERING THE SQUAD…",
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.40),
+                                color: AppColors.textSecondary,
                                 fontSize: 11,
                                 letterSpacing: 2.2,
                                 fontWeight: FontWeight.w600,
@@ -512,7 +565,8 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
+            border: Border.all(
+                color: Colors.white.withValues(alpha: 0.20), width: 1.0),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -554,10 +608,10 @@ class _MySquadSplashState extends State<MySquadSplash> with SingleTickerProvider
                   ),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.50),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
                       fontSize: 11,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -590,7 +644,9 @@ class TwinkleStarsPainter extends CustomPainter {
 
     for (int i = 0; i < starOffsets.length; i++) {
       final double cycle = ((elapsedSeconds + i * 0.375) % 3.0) / 3.0;
-      final double opacity = (0.2 + 0.8 * (0.5 + 0.5 * math.sin(cycle * 2 * math.pi))).clamp(0.2, 1.0);
+      final double opacity =
+          (0.2 + 0.8 * (0.5 + 0.5 * math.sin(cycle * 2 * math.pi)))
+              .clamp(0.2, 1.0);
 
       final paint = Paint()
         ..color = Colors.white.withValues(alpha: opacity)
@@ -650,9 +706,12 @@ class CrescentMoonPainter extends CustomPainter {
       ..color = const Color(0xFFE8C35F).withValues(alpha: 0.50)
       ..style = PaintingStyle.fill;
 
-    canvas.drawCircle(Offset(size.width * 0.54, size.height * 0.38), 6.5, craterPaint);
-    canvas.drawCircle(Offset(size.width * 0.64, size.height * 0.60), 8.0, craterPaint);
-    canvas.drawCircle(Offset(size.width * 0.48, size.height * 0.74), 5.0, craterPaint);
+    canvas.drawCircle(
+        Offset(size.width * 0.54, size.height * 0.38), 6.5, craterPaint);
+    canvas.drawCircle(
+        Offset(size.width * 0.64, size.height * 0.60), 8.0, craterPaint);
+    canvas.drawCircle(
+        Offset(size.width * 0.48, size.height * 0.74), 5.0, craterPaint);
 
     canvas.restore();
   }
@@ -712,15 +771,15 @@ class MascotTealoPainter extends CustomPainter {
     final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.3, -0.3),
+      ..shader = const RadialGradient(
+        center: Alignment(-0.3, -0.3),
         radius: 0.8,
         colors: [
-          const Color(0xFF5EEAD4),
-          const Color(0xFF2DD4BF),
-          const Color(0xFF14B8A6),
+          Color(0xFF5EEAD4),
+          Color(0xFF2DD4BF),
+          Color(0xFF14B8A6),
         ],
-        stops: const [0.0, 0.5, 1.0],
+        stops: [0.0, 0.5, 1.0],
       ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
     canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
@@ -731,16 +790,21 @@ class MascotTealoPainter extends CustomPainter {
     canvas.translate(w * 0.33, centerY - bodyRadius * 0.35);
     canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.65, height: bodyRadius * 0.25),
+      Rect.fromCenter(
+          center: Offset.zero,
+          width: bodyRadius * 0.65,
+          height: bodyRadius * 0.25),
       highlightPaint,
     );
     canvas.restore();
 
     // 4. Yellow Antenna Ball on Top
     final antennaPaint = Paint()..color = const Color(0xFFFFD23F);
-    canvas.drawCircle(Offset(w * 0.50, centerY - bodyRadius - 8), 9.0, antennaPaint);
+    canvas.drawCircle(
+        Offset(w * 0.50, centerY - bodyRadius - 8), 9.0, antennaPaint);
     final antennaShine = Paint()..color = Colors.white.withValues(alpha: 0.6);
-    canvas.drawCircle(Offset(w * 0.48, centerY - bodyRadius - 10), 3.5, antennaShine);
+    canvas.drawCircle(
+        Offset(w * 0.48, centerY - bodyRadius - 10), 3.5, antennaShine);
 
     // 5. Large Adorable Eyes (White with dark pupils)
     final double eyeY = centerY - bodyRadius * 0.08;
@@ -763,9 +827,16 @@ class MascotTealoPainter extends CustomPainter {
     );
 
     // 6. Pink Blush Cheeks (circular)
-    final blushPaint = Paint()..color = const Color(0xFFFF9DB5).withValues(alpha: 0.65);
-    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.65, centerY + bodyRadius * 0.15), 8.0, blushPaint);
-    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.65, centerY + bodyRadius * 0.15), 8.0, blushPaint);
+    final blushPaint = Paint()
+      ..color = const Color(0xFFFF9DB5).withValues(alpha: 0.65);
+    canvas.drawCircle(
+        Offset(w * 0.50 - bodyRadius * 0.65, centerY + bodyRadius * 0.15),
+        8.0,
+        blushPaint);
+    canvas.drawCircle(
+        Offset(w * 0.50 + bodyRadius * 0.65, centerY + bodyRadius * 0.15),
+        8.0,
+        blushPaint);
 
     // 7. Happy Smile
     final mouthPaint = Paint()
@@ -775,12 +846,14 @@ class MascotTealoPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final Path mouthPath = Path()
       ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.12)
-      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.32, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.12);
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.32,
+          w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.12);
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
   @override
-  bool shouldRepaint(MascotTealoPainter oldDelegate) => oldDelegate.blinkProgress != blinkProgress;
+  bool shouldRepaint(MascotTealoPainter oldDelegate) =>
+      oldDelegate.blinkProgress != blinkProgress;
 }
 
 /// Widget for Left Mascot "Berry" - Perfectly Round Coral/Pink Mascot
@@ -820,7 +893,8 @@ class MascotBerryPainter extends CustomPainter {
 
     // 1. Black 30% Elliptical Ground Shadow
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.92), width: w * 0.72, height: 14),
+      Rect.fromCenter(
+          center: Offset(w * 0.50, h * 0.92), width: w * 0.72, height: 14),
       Paint()..color = Colors.black.withValues(alpha: 0.30),
     );
 
@@ -829,15 +903,15 @@ class MascotBerryPainter extends CustomPainter {
     final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.3, -0.3),
+      ..shader = const RadialGradient(
+        center: Alignment(-0.3, -0.3),
         radius: 0.8,
         colors: [
-          const Color(0xFFFF9DB5),
-          const Color(0xFFFF6B8A),
-          const Color(0xFFE8445A),
+          Color(0xFFFF9DB5),
+          Color(0xFFFF6B8A),
+          Color(0xFFE8445A),
         ],
-        stops: const [0.0, 0.5, 1.0],
+        stops: [0.0, 0.5, 1.0],
       ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
     canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
@@ -848,7 +922,10 @@ class MascotBerryPainter extends CustomPainter {
     canvas.translate(w * 0.32, centerY - bodyRadius * 0.35);
     canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.60, height: bodyRadius * 0.22),
+      Rect.fromCenter(
+          center: Offset.zero,
+          width: bodyRadius * 0.60,
+          height: bodyRadius * 0.22),
       highlightPaint,
     );
     canvas.restore();
@@ -874,9 +951,16 @@ class MascotBerryPainter extends CustomPainter {
     );
 
     // 5. Pink Blush Cheeks (circular)
-    final blushPaint = Paint()..color = const Color(0xFFFF5A82).withValues(alpha: 0.6);
-    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.5, blushPaint);
-    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.5, blushPaint);
+    final blushPaint = Paint()
+      ..color = const Color(0xFFFF5A82).withValues(alpha: 0.6);
+    canvas.drawCircle(
+        Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18),
+        6.5,
+        blushPaint);
+    canvas.drawCircle(
+        Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18),
+        6.5,
+        blushPaint);
 
     // 6. Happy Smile
     final mouthPaint = Paint()
@@ -886,12 +970,14 @@ class MascotBerryPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final Path mouthPath = Path()
       ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.15)
-      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33,
+          w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
   @override
-  bool shouldRepaint(MascotBerryPainter oldDelegate) => oldDelegate.blinkProgress != blinkProgress;
+  bool shouldRepaint(MascotBerryPainter oldDelegate) =>
+      oldDelegate.blinkProgress != blinkProgress;
 }
 
 /// Widget for Right Mascot "Sunny" - Perfectly Round Yellow/Gold Mascot
@@ -931,7 +1017,8 @@ class MascotSunnyPainter extends CustomPainter {
 
     // 1. Black 30% Elliptical Ground Shadow
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.92), width: w * 0.70, height: 13),
+      Rect.fromCenter(
+          center: Offset(w * 0.50, h * 0.92), width: w * 0.70, height: 13),
       Paint()..color = Colors.black.withValues(alpha: 0.30),
     );
 
@@ -940,15 +1027,15 @@ class MascotSunnyPainter extends CustomPainter {
     final Offset bodyCenter = Offset(w * 0.50, centerY);
 
     final bodyPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.3, -0.3),
+      ..shader = const RadialGradient(
+        center: Alignment(-0.3, -0.3),
         radius: 0.8,
         colors: [
-          const Color(0xFFFFF0A0),
-          const Color(0xFFFFD23F),
-          const Color(0xFFF5A524),
+          Color(0xFFFFF0A0),
+          Color(0xFFFFD23F),
+          Color(0xFFF5A524),
         ],
-        stops: const [0.0, 0.5, 1.0],
+        stops: [0.0, 0.5, 1.0],
       ).createShader(Rect.fromCircle(center: bodyCenter, radius: bodyRadius));
 
     canvas.drawCircle(bodyCenter, bodyRadius, bodyPaint);
@@ -959,7 +1046,10 @@ class MascotSunnyPainter extends CustomPainter {
     canvas.translate(w * 0.32, centerY - bodyRadius * 0.35);
     canvas.rotate(-0.3);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: bodyRadius * 0.58, height: bodyRadius * 0.20),
+      Rect.fromCenter(
+          center: Offset.zero,
+          width: bodyRadius * 0.58,
+          height: bodyRadius * 0.20),
       highlightPaint,
     );
     canvas.restore();
@@ -985,9 +1075,16 @@ class MascotSunnyPainter extends CustomPainter {
     );
 
     // 5. Orange Blush Cheeks (circular)
-    final blushPaint = Paint()..color = const Color(0xFFF97316).withValues(alpha: 0.55);
-    canvas.drawCircle(Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.0, blushPaint);
-    canvas.drawCircle(Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18), 6.0, blushPaint);
+    final blushPaint = Paint()
+      ..color = const Color(0xFFF97316).withValues(alpha: 0.55);
+    canvas.drawCircle(
+        Offset(w * 0.50 - bodyRadius * 0.70, centerY + bodyRadius * 0.18),
+        6.0,
+        blushPaint);
+    canvas.drawCircle(
+        Offset(w * 0.50 + bodyRadius * 0.70, centerY + bodyRadius * 0.18),
+        6.0,
+        blushPaint);
 
     // 6. Happy Smile
     final mouthPaint = Paint()
@@ -997,12 +1094,14 @@ class MascotSunnyPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final Path mouthPath = Path()
       ..moveTo(w * 0.50 - bodyRadius * 0.25, centerY + bodyRadius * 0.15)
-      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33, w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
+      ..quadraticBezierTo(w * 0.50, centerY + bodyRadius * 0.33,
+          w * 0.50 + bodyRadius * 0.25, centerY + bodyRadius * 0.15);
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
   @override
-  bool shouldRepaint(MascotSunnyPainter oldDelegate) => oldDelegate.blinkProgress != blinkProgress;
+  bool shouldRepaint(MascotSunnyPainter oldDelegate) =>
+      oldDelegate.blinkProgress != blinkProgress;
 }
 
 /// Helper function to draw Mascot Eyes (White background, Navy #1A1440 pupil, 2 White highlights)
@@ -1029,11 +1128,15 @@ void _drawMascotEye(
     canvas.drawCircle(pupilOffset, pupilRadius, pupilPaint);
 
     // Two White Highlights per pupil
-    final highlight1 = Offset(pupilOffset.dx - pupilRadius * 0.35, pupilOffset.dy - pupilRadius * 0.35);
-    final highlight2 = Offset(pupilOffset.dx + pupilRadius * 0.35, pupilOffset.dy + pupilRadius * 0.35);
+    final highlight1 = Offset(pupilOffset.dx - pupilRadius * 0.35,
+        pupilOffset.dy - pupilRadius * 0.35);
+    final highlight2 = Offset(pupilOffset.dx + pupilRadius * 0.35,
+        pupilOffset.dy + pupilRadius * 0.35);
 
-    canvas.drawCircle(highlight1, pupilRadius * 0.32, Paint()..color = Colors.white);
-    canvas.drawCircle(highlight2, pupilRadius * 0.18, Paint()..color = Colors.white);
+    canvas.drawCircle(
+        highlight1, pupilRadius * 0.32, Paint()..color = Colors.white);
+    canvas.drawCircle(
+        highlight2, pupilRadius * 0.18, Paint()..color = Colors.white);
   } else {
     // Closed happy eye stroke
     final linePaint = Paint()

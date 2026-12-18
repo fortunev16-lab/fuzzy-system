@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../theme/app_theme.dart';
 
 class CreatorPitchMarquee extends StatefulWidget {
   const CreatorPitchMarquee({super.key});
@@ -28,7 +29,7 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    
+
     _listenToMarqueeAnnouncements();
 
     // Start auto-scroll after first frame
@@ -39,9 +40,10 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
 
   void _listenToMarqueeAnnouncements() {
     final db = FirebaseDatabase.instance.ref();
-    
+
     // Primary node: config/marquee_announcements
-    _marqueeSubscription = db.child('config/marquee_announcements').onValue.listen((event) {
+    _marqueeSubscription =
+        db.child('config/marquee_announcements').onValue.listen((event) {
       if (!_processMarqueeSnapshot(event.snapshot)) {
         // Backup node: marquee
         db.child('marquee').get().then((snapshot) {
@@ -67,7 +69,9 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
       for (var item in rawVal) {
         if (item != null) {
           if (item is Map) {
-            fetched.add(item['text'] as String? ?? item['title'] as String? ?? item.toString());
+            fetched.add(item['text'] as String? ??
+                item['title'] as String? ??
+                item.toString());
           } else {
             fetched.add(item.toString());
           }
@@ -77,7 +81,9 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
       for (var val in rawVal.values) {
         if (val != null) {
           if (val is Map) {
-            fetched.add(val['text'] as String? ?? val['title'] as String? ?? val.toString());
+            fetched.add(val['text'] as String? ??
+                val['title'] as String? ??
+                val.toString());
           } else {
             fetched.add(val.toString());
           }
@@ -101,7 +107,7 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
       if (_scrollController.hasClients) {
         double maxScroll = _scrollController.position.maxScrollExtent;
         double currentScroll = _scrollController.offset;
-        
+
         // Loop back to start if reached the end
         if (currentScroll >= maxScroll) {
           _scrollController.jumpTo(0);
@@ -125,9 +131,10 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
     if (_pitches.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      height: 24,
+      height: 20,
       width: double.infinity,
-      child: IgnorePointer( // Prevent user from manually scrolling
+      child: IgnorePointer(
+        // Prevent user from manually scrolling
         child: ListView.builder(
           controller: _scrollController,
           scrollDirection: Axis.horizontal,
@@ -135,15 +142,15 @@ class _CreatorPitchMarqueeState extends State<CreatorPitchMarquee> {
             // Use modulo to create infinite scrolling effect
             final pitch = _pitches[index % _pitches.length];
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Center(
                 child: Text(
                   pitch,
                   style: const TextStyle(
-                    color: Color(0xFF5CE1C6),
+                    color: AppColors.mintAccent,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.1,
                   ),
                 ),
               ),

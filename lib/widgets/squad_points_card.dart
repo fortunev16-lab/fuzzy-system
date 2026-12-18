@@ -1,212 +1,265 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/sync_provider.dart';
-import '../main.dart' show shareSquadApp;
+import '../theme/app_theme.dart';
+import '../utils/share_utils.dart';
 import 'glass_mosaic_texture.dart';
+import 'squad_button.dart';
 
+/// Signature teal hero card: community pulse with a giant streak numeral,
+/// online status pill, member count and share action.
 class SquadPointsCard extends StatelessWidget {
   const SquadPointsCard({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<SyncProvider>();
+    final SyncProvider provider = context.watch<SyncProvider>();
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final BorderRadius radius = BorderRadius.circular(AppRadii.hero);
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: radius,
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF5EEAD4),
-            Color(0xFF2DD4BF),
-            Color(0xFF0F9D8F),
+            Color(0xFF3FD9CB),
+            Color(0xFF17A8A6),
+            Color(0xFF0A6E78),
           ],
+          stops: [0.0, 0.52, 1.0],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F9D8F).withValues(alpha: 0.38),
-            blurRadius: 24,
-            spreadRadius: -2,
-            offset: const Offset(0, 10),
+            color: const Color(0xFF0F9D8F).withValues(alpha: 0.34),
+            blurRadius: 26,
+            spreadRadius: -6,
+            offset: const Offset(0, 12),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: radius,
         child: Stack(
           children: [
             const Positioned.fill(
               child: GlassMosaicOverlay(
                 variant: 0,
                 theme: GlassMosaicTheme.cyanTeal,
-                opacityMultiplier: 0.90,
+                opacityMultiplier: 0.55,
+                density: 0.7,
               ),
             ),
-            const Positioned(
-              right: 16,
-              bottom: 0,
-              child: SquadMascotsWidget(),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppDepth.topSheen),
+              ),
+            ),
+            // Soft light halo behind the streak numeral.
+            Positioned(
+              left: -40,
+              top: 10,
+              child: IgnorePointer(
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: 0.22),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'SQUAD COMMUNITY PULSE',
-                        style: TextStyle(
-                          color: const Color(0xFF06302E).withValues(alpha: 0.80),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2.2,
+                      Expanded(
+                        child: Text(
+                          'COMMUNITY PULSE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelMedium?.copyWith(
+                            color:
+                                const Color(0xFF022B2E).withValues(alpha: 0.78),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.8,
+                          ),
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => shareSquadApp(provider),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.30),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.40),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.share_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                        ),
+                      const SizedBox(width: AppSpacing.xs),
+                      SquadIconButton(
+                        icon: Icons.ios_share_rounded,
+                        onPressed: () => shareSquadApp(provider),
+                        tooltip: 'Share My Squad',
+                        iconSize: 18,
+                        iconColor: Colors.white,
+                        background: Colors.white.withValues(alpha: 0.22),
+                        borderColor: Colors.white.withValues(alpha: 0.34),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
 
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.bottomLeft,
+                  // Streak row scales down as one unit so it never overflows.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${provider.streak}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 78,
+                            fontWeight: FontWeight.w800,
+                            height: 0.88,
+                            letterSpacing: -2.5,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                            shadows: [
+                              Shadow(
+                                color: Color(0x55012A2B),
+                                blurRadius: 14,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            '${provider.streak}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 80,
-                              fontWeight: FontWeight.w900,
-                              height: 0.9,
-                              shadows: [
-                                Shadow(
-                                  color: Color(0xFF06302E),
-                                  blurRadius: 12,
-                                  offset: Offset(0, 3),
+                            'DAYS 🔥',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.26),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.pill),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.38),
+                                width: 0.9,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  provider.isActive
+                                      ? Icons.wifi_rounded
+                                      : Icons.wifi_off_rounded,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  provider.isActive ? 'Connected' : 'Offline',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          "DAYS 🔥",
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
+                      ],
+                    ),
+                  ),
 
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                  const SizedBox(height: AppSpacing.md),
+
+                  // Members pill and mascot cluster share one row, so the
+                  // mascots never overlap text on small screens.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(20),
+                            color:
+                                const Color(0xFF04282C).withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(AppRadii.chip),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.40),
-                              width: 0.9,
+                              color: Colors.white.withValues(alpha: 0.10),
+                              width: 1,
                             ),
                           ),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                provider.isActive ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                                color: Colors.white,
-                                size: 14,
+                              const Icon(
+                                Icons.groups_rounded,
+                                color: AppColors.mintAccent,
+                                size: 18,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                provider.isActive ? "Connected" : "Offline",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${provider.memberCount} members online',
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(
+                        width: 84,
+                        height: 48,
+                        child: FittedBox(
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomRight,
+                          child: SquadMascotsWidget(),
+                        ),
+                      ),
                     ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Padding(
-                    padding: const EdgeInsets.only(right: 116),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF06302E).withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.groups_rounded,
-                            color: Color(0xFF5CE1C6),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              "${provider.memberCount} Squad Members Online",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -281,6 +334,13 @@ class SquadMascotsWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Center(
         child: Row(
@@ -300,7 +360,7 @@ class SquadMascotsWidget extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: AppColors.navySurface,
         borderRadius: BorderRadius.circular(width / 2),
       ),
     );

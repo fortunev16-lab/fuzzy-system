@@ -1,6 +1,10 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_theme.dart';
 
+/// Signature drag-to-join / drag-to-leave wave control.
+/// Spring-snaps on release, glows in join/leave colors and supports tap.
 class PulseHubSlider extends StatefulWidget {
   final bool isActive;
   final bool isInitializing;
@@ -18,110 +22,243 @@ class PulseHubSlider extends StatefulWidget {
 }
 
 class _PulseHubSliderState extends State<PulseHubSlider> {
+  static const double _trackHeight = 62;
+  static const double _thumbSize = 62;
+
   double _position = 0.0;
-  late double _maxScroll;
+  double _maxScroll = 0.0;
   bool _isDragging = false;
+
+  void _commit(bool enable) {
+    if (enable) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.vibrate();
+    }
+    widget.onToggle(enable);
+  }
+
+  void _onDragEnd() {
+    setState(() => _isDragging = false);
+    if (widget.isInitializing) return;
+
+    if (widget.isActive) {
+      if (_position < _maxScroll * 0.4) {
+        _commit(false);
+      } else {
+        setState(() => _position = _maxScroll);
+      }
+    } else {
+      if (_position > _maxScroll * 0.6) {
+        _commit(true);
+      } else {
+        setState(() => _position = 0);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final bool reduce = AppMotion.reduceMotion(context);
+    final Duration snapDuration = reduce ? Duration.zero : AppMotion.medium;
+    final Curve snapCurve = reduce ? Curves.linear : Curves.easeOutBack;
+    final bool active = widget.isActive;
+    final Color accent = active ? AppColors.danger : AppColors.cyanAccent;
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        _maxScroll = constraints.maxWidth - 64;
+        _maxScroll = math.max(0.0, constraints.maxWidth - _thumbSize);
         if (!_isDragging) {
-          _position = widget.isActive ? _maxScroll : 0.0;
+          _position = active ? _maxScroll : 0.0;
         }
 
-        return Container(
-          width: double.infinity,
-          height: 64,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            color: Colors.white.withValues(alpha: 0.05),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          ),
-          child: Stack(
-            children: [
-              AnimatedContainer(
-                duration: _isDragging ? Duration.zero : const Duration(milliseconds: 300),
-                width: _position + 64,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(32),
-                  gradient: LinearGradient(
-                    colors: widget.isActive 
-                      ? [Colors.redAccent, Colors.redAccent.withValues(alpha: 0.5)]
-                      : [Colors.cyanAccent, Colors.cyanAccent.withValues(alpha: 0.5)],
-                  ),
+        final Duration trackDuration =
+            _isDragging || reduce ? Duration.zero : snapDuration;
+        final double fillWidth = (_position + _thumbSize).clamp(
+          _thumbSize,
+          constraints.maxWidth,
+        );
+
+        return Semantics(
+          label: active
+              ? 'Connected to the wave. Slide or tap to leave.'
+              : 'Not connected. Slide or tap to join the wave.',
+          enabled: !widget.isInitializing,
+          child: Opacity(
+            opacity: widget.isInitializing ? 0.72 : 1.0,
+            child: Container(
+              width: double.infinity,
+              height: _trackHeight,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(_trackHeight / 2),
+                color: AppColors.navySurface.withValues(alpha: 0.82),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.09),
+                  width: 1,
                 ),
-              ),
-              Center(
-                child: Text(
-                  widget.isInitializing 
-                      ? "UNITING ON THE WAVE..." 
-                      : (widget.isActive ? "SLIDE TO LEAVE COMMUNITY" : "SLIDE TO JOIN COMMUNITY"),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
-                    letterSpacing: 1.2,
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: active ? 0.18 : 0.08),
+                    blurRadius: 24,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 8),
                   ),
-                ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.36),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
-              Positioned(
-                left: _position,
-                child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                  onHorizontalDragUpdate: (details) {
-                    if (widget.isInitializing) return;
-                    setState(() {
-                      _position += details.delta.dx;
-                      if (_position < 0) _position = 0;
-                      if (_position > _maxScroll) _position = _maxScroll;
-                    });
-                  },
-                  onHorizontalDragEnd: (details) {
-                    setState(() => _isDragging = false);
-                    if (widget.isInitializing) return;
-                    
-                    if (widget.isActive) {
-                      if (_position < _maxScroll * 0.4) {
-                        HapticFeedback.vibrate();
-                        widget.onToggle(false);
-                      } else {
-                        setState(() => _position = _maxScroll);
-                      }
-                    } else {
-                      if (_position > _maxScroll * 0.6) {
-                        HapticFeedback.mediumImpact();
-                        widget.onToggle(true);
-                      } else {
-                        setState(() => _position = 0);
-                      }
-                    }
-                  },
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    padding: const EdgeInsets.all(4),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                        ],
-                      ),
-                      child: Icon(
-                        widget.isInitializing 
-                          ? Icons.sync 
-                          : (widget.isActive ? Icons.power_settings_new : Icons.chevron_right),
-                        color: widget.isActive ? Colors.redAccent : Colors.cyanAccent,
-                        size: 28,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(_trackHeight / 2),
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(gradient: AppDepth.topSheen),
                       ),
                     ),
-                  ),
+
+                    // Glowing progress track.
+                    AnimatedContainer(
+                      duration: trackDuration,
+                      curve: snapCurve,
+                      width: fillWidth,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(_trackHeight / 2),
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: active
+                              ? [
+                                  AppColors.danger.withValues(alpha: 0.42),
+                                  AppColors.danger.withValues(alpha: 0.92),
+                                ]
+                              : [
+                                  AppColors.cyanAccent.withValues(alpha: 0.28),
+                                  AppColors.cyanAccent.withValues(alpha: 0.78),
+                                ],
+                        ),
+                      ),
+                    ),
+
+                    // Label with a soft shadow for contrast.
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 70),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.isInitializing
+                                ? "UNITING ON THE WAVE..."
+                                : (active
+                                    ? "SLIDE TO LEAVE COMMUNITY"
+                                    : "SLIDE TO JOIN COMMUNITY"),
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              letterSpacing: 1.0,
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0x80000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Draggable glass thumb.
+                    AnimatedPositioned(
+                      duration: trackDuration,
+                      curve: snapCurve,
+                      left: _position,
+                      top: 0,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.isInitializing
+                            ? null
+                            : () => _commit(!active),
+                        onHorizontalDragStart: (_) {
+                          if (widget.isInitializing) return;
+                          HapticFeedback.selectionClick();
+                          setState(() => _isDragging = true);
+                        },
+                        onHorizontalDragUpdate: (details) {
+                          if (widget.isInitializing) return;
+                          setState(() {
+                            _isDragging = true;
+                            _position += details.delta.dx;
+                            if (_position < 0) _position = 0;
+                            if (_position > _maxScroll) _position = _maxScroll;
+                          });
+                        },
+                        onHorizontalDragEnd: (_) => _onDragEnd(),
+                        onHorizontalDragCancel: _onDragEnd,
+                        child: SizedBox(
+                          width: _thumbSize,
+                          height: _thumbSize,
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Colors.white, Color(0xFFDCE6F2)],
+                                ),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: 0.35),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accent.withValues(alpha: 0.35),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                  const BoxShadow(
+                                    color: Color(0x40000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: widget.isInitializing
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                          color: AppColors.cyanDeep,
+                                        ),
+                                      )
+                                    : Icon(
+                                        active
+                                            ? Icons.power_settings_new_rounded
+                                            : Icons.arrow_forward_rounded,
+                                        color: active
+                                            ? AppColors.danger
+                                            : AppColors.cyanDeep,
+                                        size: 26,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         );
       },

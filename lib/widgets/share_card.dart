@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class ShareCard extends StatelessWidget {
   final String handle;
@@ -19,145 +20,176 @@ class ShareCard extends StatelessWidget {
       width: 320,
       height: 480,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(AppRadii.sheet),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF0F172A),
-            Color(0xFF000000),
+            Color(0xFF16223B),
+            Color(0xFF070B14),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.cyanAccent.withValues(alpha: 0.1),
+            color: AppColors.cyanAccent.withValues(alpha: 0.10),
             blurRadius: 30,
             spreadRadius: -10,
-          )
+          ),
         ],
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-          width: 1.5,
+          color: Colors.white.withValues(alpha: 0.10),
+          width: 1,
         ),
       ),
       child: Stack(
         children: [
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.05,
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 10,
-                ),
-                itemBuilder: (context, index) => Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white, width: 0.5),
-                  ),
-                ),
+          Positioned(
+            top: -60,
+            right: -60,
+            child: Container(
+              width: 190,
+              height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.cyanAccent.withValues(alpha: 0.14),
+              ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+                child: Container(),
               ),
             ),
           ),
           Positioned(
-            top: -50,
-            right: -50,
+            bottom: -70,
+            left: -70,
             child: Container(
-              width: 150,
-              height: 150,
+              width: 200,
+              height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.cyanAccent.withValues(alpha: 0.1),
+                color: AppColors.purpleAccent.withValues(alpha: 0.12),
               ),
-              child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40), child: Container()),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(32.0),
+            padding: const EdgeInsets.all(28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const Row(
                       children: [
-                        Text("SYSTEM",
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 20,
-                                letterSpacing: 2)),
-                        Text("PULSE",
-                            style: TextStyle(
-                                color: Colors.cyanAccent,
-                                fontWeight: FontWeight.w400,
-                                fontSize: 14,
-                                letterSpacing: 6)),
+                        Icon(
+                          Icons.grain_rounded,
+                          color: AppColors.cyanAccent,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          "MY SQUAD",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            letterSpacing: 1.6,
+                          ),
+                        ),
                       ],
                     ),
                     _buildChip("ELITE"),
                   ],
                 ),
                 const Spacer(),
-                const Text("SQUAD STATUS",
-                    style: TextStyle(
-                        color: Colors.cyanAccent,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 10,
-                        letterSpacing: 2)),
-                const Text("SECURED",
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 40,
-                        letterSpacing: -1)),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(4),
+                const Text(
+                  "SQUAD STATUS",
+                  style: TextStyle(
+                    color: AppColors.cyanAccent,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                    letterSpacing: 1.6,
                   ),
-                  child: Text(handle.toUpperCase(),
-                      style: const TextStyle(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w400,
-                          fontSize: 16,
-                          letterSpacing: 2)),
                 ),
-                const SizedBox(height: 40),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildStat("ACTIVE STREAK", "$streak DAYS"),
-                  ],
+                const SizedBox(height: 2),
+                const Text(
+                  "SECURED",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 38,
+                    letterSpacing: -1.2,
+                    height: 1.05,
+                  ),
                 ),
+                const SizedBox(height: 14),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  child: Text(
+                    handle.toUpperCase(),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                _buildStat("ACTIVE STREAK", "$streak DAYS"),
                 const Spacer(),
                 const Divider(color: Colors.white10, thickness: 1),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text("ACCESS CODE",
-                              style: TextStyle(
-                                  color: Colors.white38,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10)),
-                          Text(referralCode,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 26,
-                                  letterSpacing: 3)),
+                          const Text(
+                            "ACCESS CODE",
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 10,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            referralCode,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 24,
+                              letterSpacing: 2.4,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.qr_code_2_rounded,
-                        color: Colors.cyanAccent, size: 48),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.cyanAccent.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.cyanAccent.withValues(alpha: 0.24),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.qr_code_2_rounded,
+                        color: AppColors.cyanAccent,
+                        size: 28,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -170,17 +202,23 @@ class ShareCard extends StatelessWidget {
 
   Widget _buildChip(String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
-          color: Colors.cyanAccent.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.3))),
-      child: Text(text,
-          style: const TextStyle(
-              color: Colors.cyanAccent,
-              fontWeight: FontWeight.w900,
-              fontSize: 10,
-              letterSpacing: 1)),
+        color: AppColors.cyanAccent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        border: Border.all(
+          color: AppColors.cyanAccent.withValues(alpha: 0.26),
+        ),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.cyanAccent,
+          fontWeight: FontWeight.w700,
+          fontSize: 10,
+          letterSpacing: 1.0,
+        ),
+      ),
     );
   }
 
@@ -188,17 +226,24 @@ class ShareCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                color: Colors.white38,
-                fontWeight: FontWeight.bold,
-                fontSize: 10,
-                letterSpacing: 1)),
-        Text(value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 28)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.textMuted,
+            fontWeight: FontWeight.w600,
+            fontSize: 10,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 26,
+          ),
+        ),
       ],
     );
   }

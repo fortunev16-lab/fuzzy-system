@@ -8,8 +8,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../services/pulse_analytics_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/url_utils.dart';
-import 'glass_mosaic_texture.dart';
+import 'pressable_scale.dart';
+import 'premium_gradient_card.dart';
+import 'squad_button.dart';
 
 class ChampionSpotlightDialog extends StatefulWidget {
   final int initialRank;
@@ -17,7 +20,8 @@ class ChampionSpotlightDialog extends StatefulWidget {
   const ChampionSpotlightDialog({super.key, this.initialRank = 1});
 
   @override
-  State<ChampionSpotlightDialog> createState() => _ChampionSpotlightDialogState();
+  State<ChampionSpotlightDialog> createState() =>
+      _ChampionSpotlightDialogState();
 }
 
 class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
@@ -25,7 +29,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _shoutoutController = TextEditingController();
   final TextEditingController _linkController = TextEditingController();
-  
+
   String _selectedCategory = 'Music';
   final String _selectedLinkType = 'web';
   final ImagePicker _picker = ImagePicker();
@@ -35,13 +39,21 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   Set<int> _occupiedRanks = {};
   StreamSubscription<DatabaseEvent>? _spotlightSub;
 
-  final List<String> _categories = ['Music', 'Game', 'App', 'Project', 'Shop', 'Social'];
+  final List<String> _categories = [
+    'Music',
+    'Game',
+    'App',
+    'Project',
+    'Shop',
+    'Social'
+  ];
 
   @override
   void initState() {
     super.initState();
     _selectedRank = widget.initialRank;
-    _spotlightSub = PulseAnalyticsService().getTop3SpotlightsStream().listen((event) {
+    _spotlightSub =
+        PulseAnalyticsService().getTop3SpotlightsStream().listen((event) {
       final Set<int> occupied = {};
       final raw = event.snapshot.value;
       if (raw is Map) {
@@ -81,6 +93,12 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
 
   String get _currentPrice => _selectedRank == 1 ? '100 KES' : '50 KES';
 
+  Color get _rankAccent {
+    if (_selectedRank == 1) return const Color(0xFFF0B454);
+    if (_selectedRank == 2) return AppColors.skyAccent;
+    return AppColors.tealSoft;
+  }
+
   Future<void> _pickImage() async {
     try {
       final XFile? photo = await _picker.pickImage(
@@ -102,12 +120,14 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
 
   Future<String> _uploadToCloudinaryOrBase64(XFile file) async {
     try {
-      final Uri uri = Uri.parse('https://api.cloudinary.com/v1_1/dmqceqtbw/image/upload');
+      final Uri uri =
+          Uri.parse('https://api.cloudinary.com/v1_1/dmqceqtbw/image/upload');
       final request = http.MultipartRequest('POST', uri)
         ..fields['upload_preset'] = 'squad_wallpapers'
         ..files.add(await http.MultipartFile.fromPath('file', file.path));
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 3));
+      final streamedResponse =
+          await request.send().timeout(const Duration(seconds: 3));
       if (streamedResponse.statusCode == 200) {
         final respStr = await streamedResponse.stream.bytesToString();
         final Map<String, dynamic> data = json.decode(respStr);
@@ -133,7 +153,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       return;
     }
     if (_occupiedRanks.contains(_selectedRank)) {
-      setState(() => _errorMessage = "Spot #$_selectedRank is currently occupied. Please choose an open spot!");
+      setState(() => _errorMessage =
+          "Spot #$_selectedRank is currently occupied. Please choose an open spot!");
       return;
     }
 
@@ -145,19 +166,27 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       context: context,
       barrierDismissible: false,
       builder: (confirmCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.cardSurface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.amber.withValues(alpha: 0.45), width: 1.5),
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: BorderSide(
+            color: AppColors.goldAccent.withValues(alpha: 0.40),
+            width: 1,
+          ),
         ),
         title: const Row(
           children: [
-            Icon(Icons.hourglass_top_rounded, color: Colors.amber, size: 24),
+            Icon(Icons.hourglass_top_rounded,
+                color: AppColors.goldAccent, size: 22),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 "1-Hour PayPal Payment",
-                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -168,25 +197,40 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
           children: [
             Text(
               "Once you send your booking email for Spotlight #$_selectedRank ($_currentPrice), please pay within 1 hour via M-Pesa / payment details sent in our email reply.",
-              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+                height: 1.42,
+              ),
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                color: AppColors.goldAccent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(AppRadii.chip),
+                border: Border.all(
+                  color: AppColors.goldAccent.withValues(alpha: 0.26),
+                ),
               ),
               child: const Text(
-                "⚠️ If payment is not sent within 1 hour, your posting will be manually removed and the spot will become available again.",
-                style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w700, height: 1.35),
+                "If payment is not sent within 1 hour, your posting will be manually removed and the spot will become available again.",
+                style: TextStyle(
+                  color: AppColors.amberSoft,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.38,
+                ),
               ),
             ),
             const SizedBox(height: 10),
             const Text(
               "Don't have the money ready to send within the hour? You can stop posting here.",
-              style: TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                height: 1.38,
+              ),
             ),
           ],
         ),
@@ -196,19 +240,26 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
             onPressed: () => Navigator.of(confirmCtx).pop(false),
             child: const Text(
               "Stop Posting",
-              style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(confirmCtx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: AppColors.goldAccent,
+              foregroundColor: AppColors.onAccent,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text(
               "Post & Pay in 1 Hr",
-              style: TextStyle(fontWeight: FontWeight.w900),
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -224,7 +275,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     });
 
     try {
-      String uploadedUrl = 'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png';
+      String uploadedUrl =
+          'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png';
       if (_selectedImage != null) {
         uploadedUrl = await _uploadToCloudinaryOrBase64(_selectedImage!);
       }
@@ -234,14 +286,17 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       final String link = formatWebsiteUrl(_linkController.text);
 
       // Strict safeguard: NEVER put base64 or long data strings into the email body
-      final bool isCleanWebUrl = (uploadedUrl.startsWith('http://') || uploadedUrl.startsWith('https://')) && uploadedUrl.length < 300;
+      final bool isCleanWebUrl = (uploadedUrl.startsWith('http://') ||
+              uploadedUrl.startsWith('https://')) &&
+          uploadedUrl.length < 300;
       final String emailImageLine = isCleanWebUrl
           ? "Image URL: $uploadedUrl"
           : "Artwork: Image selected in app (please attach your image file to this email if needed)";
 
       final Uri mailtoUri = createMailtoUri(
         recipient: 'my.squad.global@gmail.com',
-        subject: "Spotlight Booking Spot #$_selectedRank ($_currentPrice) - $title",
+        subject:
+            "Spotlight Booking Spot #$_selectedRank ($_currentPrice) - $title",
         body: "Hey My Squad Team!\n\n"
             "I want to book Spotlight Spot #$_selectedRank ($_currentPrice) for my project.\n\n"
             "Project Title: $title\n"
@@ -266,8 +321,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       if (!launched) {
         messenger.showSnackBar(
           const SnackBar(
-            backgroundColor: Color(0xFF334155),
-            content: Text("ℹ️ Email app did not open automatically. Please email my.squad.global@gmail.com directly."),
+            content: Text(
+              "Email app did not open automatically. Please email my.squad.global@gmail.com directly.",
+            ),
           ),
         );
       }
@@ -279,7 +335,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         projectCategory: _selectedCategory,
         imageUrl: uploadedUrl,
         linkUrl: link,
-        shoutout: shoutout.isNotEmpty ? shoutout : "Featured on My Squad Spotlight",
+        shoutout:
+            shoutout.isNotEmpty ? shoutout : "Featured on My Squad Spotlight",
         linkType: _selectedLinkType,
         mpesaRef: "EMAIL_BOOKING",
       );
@@ -288,10 +345,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
 
       messenger.showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFF10B981),
           duration: const Duration(seconds: 5),
           content: Text(
-            "✅ Spotlight #$_selectedRank posted! Pay $_currentPrice within 1 hr (check our email reply) or it will be removed.",
+            "Spotlight #$_selectedRank posted! Pay $_currentPrice within 1 hr (check our email reply) or it will be removed.",
           ),
         ),
       );
@@ -309,208 +365,299 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final Color rankThemeColor = _selectedRank == 1
-        ? Colors.amber
-        : (_selectedRank == 2 ? const Color(0xFF38BDF8) : const Color(0xFF22BDB5));
+    final Color rankThemeColor = _rankAccent;
+    final PremiumCardCategory category = _selectedRank == 1
+        ? PremiumCardCategory.shop
+        : (_selectedRank == 2
+            ? PremiumCardCategory.gaming
+            : PremiumCardCategory.spotlightTeal);
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-          child: Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: rankThemeColor.withValues(alpha: 0.5), width: 1.5),
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: GlassMosaicOverlay(
-                    variant: _selectedRank,
-                    theme: _selectedRank == 1 ? GlassMosaicTheme.goldAmber : GlassMosaicTheme.cyanTeal,
-                    opacityMultiplier: 0.85,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: rankThemeColor.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.rocket_launch_rounded, color: rankThemeColor, size: 36),
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                "FEATURE IN SPOTLIGHT 🔥",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                "Feature your song, app, or project globally for 24 hours!",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        const Text(
-                          "SELECT SPOTLIGHT TIER:",
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(child: _buildTierChip(1, "SPOT #1", "100 KES")),
-                            const SizedBox(width: 8),
-                            Expanded(child: _buildTierChip(2, "SPOT #2", "50 KES")),
-                            const SizedBox(width: 8),
-                            Expanded(child: _buildTierChip(3, "SPOT #3", "50 KES")),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-
-                        _buildLabel("PROJECT / TRACK / APP NAME"),
-                        TextField(
-                          controller: _titleController,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                          decoration: _inputDecoration("e.g. PULSE Afrobeat Single"),
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel("CATEGORY"),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedCategory,
-                              dropdownColor: const Color(0xFF1E293B),
-                              isExpanded: true,
-                              style: const TextStyle(color: Colors.white, fontSize: 14),
-                              items: _categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))).toList(),
-                              onChanged: (val) {
-                                if (val != null) setState(() => _selectedCategory = val);
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel("FEATURED ARTWORK / LOGO (OPTIONAL)"),
-                        GestureDetector(
-                          onTap: _isUploading ? null : _pickImage,
-                          child: Container(
-                            height: 120,
-                            width: double.infinity,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 480,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.sheet),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: PremiumGradientCard(
+              category: category,
+              waveVariant: _selectedRank,
+              borderRadius: AppRadii.sheet,
+              padding: const EdgeInsets.all(22),
+              enablePressScale: false,
+              shadowOpacity: 0.24,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: rankThemeColor.withValues(alpha: 0.4), width: 1.5),
-                              image: _selectedImage != null
-                                  ? DecorationImage(
-                                      image: FileImage(File(_selectedImage!.path)),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : null,
+                              color: rankThemeColor.withValues(alpha: 0.13),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: rankThemeColor.withValues(alpha: 0.24),
+                              ),
                             ),
-                            child: _selectedImage == null
-                                ? Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.add_photo_alternate_rounded, color: rankThemeColor, size: 32),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        "TAP TO SELECT FEATURED IMAGE",
-                                        style: TextStyle(color: rankThemeColor, fontWeight: FontWeight.bold, fontSize: 11),
-                                      ),
-                                    ],
-                                  )
-                                : Container(
-                                    alignment: Alignment.topRight,
-                                    padding: const EdgeInsets.all(8),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(color: Colors.black87, shape: BoxShape.circle),
-                                      child: const Icon(Icons.edit_rounded, color: Colors.white, size: 16),
+                            child: Icon(
+                              Icons.rocket_launch_rounded,
+                              color: rankThemeColor,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            "Feature in spotlight",
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(fontSize: 20),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Feature your song, app, or project globally for 24 hours!",
+                            textAlign: TextAlign.center,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12.5,
                                     ),
-                                  ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel("SHORT PITCH / DESCRIPTION"),
-                        TextField(
-                          controller: _shoutoutController,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                          decoration: _inputDecoration("e.g. Listen now on Spotify! Drop a review 🎶"),
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel("WEBSITE / SPOTIFY / PLAY STORE LINK"),
-                        TextField(
-                          controller: _linkController,
-                          style: const TextStyle(color: Colors.white, fontSize: 14),
-                          keyboardType: TextInputType.url,
-                          decoration: _inputDecoration("https://spotify.com/..."),
-                        ),
-
-                        if (_errorMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Text(_errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
                         ],
-
-                        const SizedBox(height: 22),
-
-                        ElevatedButton.icon(
-                          onPressed: _isUploading ? null : _submitPaidSpotlightByEmail,
-                          icon: const Icon(Icons.email_rounded, color: Colors.black, size: 20),
-                          label: Text(
-                            "EMAIL TO FEATURE PROJECT ($_currentPrice) 🚀",
-                            style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: rankThemeColor,
-                            minimumSize: const Size(double.infinity, 52),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Center(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text("Cancel", style: TextStyle(color: Colors.white38, fontSize: 12)),
-                          ),
-                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildLabel("SPOTLIGHT TIER"),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                            child: _buildTierChip(1, "SPOT #1", "100 KES")),
+                        const SizedBox(width: 8),
+                        Expanded(child: _buildTierChip(2, "SPOT #2", "50 KES")),
+                        const SizedBox(width: 8),
+                        Expanded(child: _buildTierChip(3, "SPOT #3", "50 KES")),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildLabel("PROJECT / TRACK / APP NAME"),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _titleController,
+                      autocorrect: false,
+                      keyboardType: TextInputType.name,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration:
+                          _inputDecoration("e.g. PULSE Afrobeat Single"),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildLabel("CATEGORY"),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.navySurface.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(AppRadii.chip),
+                        border:
+                            Border.all(color: AppColors.borderSubtle, width: 1),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _selectedCategory,
+                          dropdownColor: AppColors.surfaceRaised,
+                          icon: const Icon(
+                            Icons.expand_more_rounded,
+                            color: AppColors.textSecondary,
+                          ),
+                          isExpanded: true,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                          ),
+                          items: _categories
+                              .map((cat) => DropdownMenuItem(
+                                    value: cat,
+                                    child: Text(cat),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedCategory = val);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildLabel("FEATURED ARTWORK / LOGO (OPTIONAL)"),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: _isUploading ? null : _pickImage,
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 112,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.navySurface.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(AppRadii.chip),
+                          border: Border.all(
+                            color: rankThemeColor.withValues(alpha: 0.34),
+                            width: 1,
+                          ),
+                          image: _selectedImage != null
+                              ? DecorationImage(
+                                  image: FileImage(File(_selectedImage!.path)),
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
+                        ),
+                        child: _selectedImage == null
+                            ? Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.add_photo_alternate_rounded,
+                                    color: rankThemeColor,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    "Tap to select featured image",
+                                    style: TextStyle(
+                                      color: rankThemeColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Container(
+                                alignment: Alignment.topRight,
+                                padding: const EdgeInsets.all(8),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.edit_rounded,
+                                    color: Colors.white,
+                                    size: 15,
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildLabel("SHORT PITCH / DESCRIPTION"),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _shoutoutController,
+                      autocorrect: false,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: _inputDecoration(
+                        "e.g. Listen now on Spotify! Drop a review 🎶",
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildLabel("WEBSITE / SPOTIFY / PLAY STORE LINK"),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _linkController,
+                      autocorrect: false,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.done,
+                      decoration: _inputDecoration("https://spotify.com/..."),
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.danger.withValues(alpha: 0.26),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.danger,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _errorMessage!,
+                                style: const TextStyle(
+                                  color: AppColors.danger,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    SquadPrimaryButton(
+                      label: "EMAIL TO FEATURE PROJECT ($_currentPrice)",
+                      icon: Icons.email_rounded,
+                      isLoading: _isUploading,
+                      height: 52,
+                      colors: _selectedRank == 1
+                          ? const [Color(0xFFFFE0A3), Color(0xFFE79A2C)]
+                          : null,
+                      onPressed:
+                          _isUploading ? null : _submitPaidSpotlightByEmail,
+                    ),
+                    const SizedBox(height: 4),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text(
+                          "Cancel",
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -521,60 +668,80 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   Widget _buildTierChip(int rank, String label, String price) {
     final bool isOccupied = _occupiedRanks.contains(rank);
     final bool isSelected = _selectedRank == rank && !isOccupied;
-    final Color color = rank == 1 ? Colors.amber : (rank == 2 ? const Color(0xFF38BDF8) : const Color(0xFF22BDB5));
+    final Color color = rank == 1
+        ? const Color(0xFFF0B454)
+        : (rank == 2 ? AppColors.skyAccent : AppColors.tealSoft);
 
-    return GestureDetector(
-      onTap: isOccupied
-          ? () => setState(() => _errorMessage = "Spot #$rank is currently occupied. Pick an open spot!")
-          : () => setState(() {
-                _selectedRank = rank;
-                _errorMessage = null;
-              }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isOccupied
-              ? Colors.white.withValues(alpha: 0.04)
-              : (isSelected ? color : Colors.black.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: isOccupied ? '$label taken' : '$label $price',
+      child: SquadPressable(
+        onTap: isOccupied
+            ? () => setState(() => _errorMessage =
+                "Spot #$rank is currently occupied. Pick an open spot!")
+            : () => setState(() {
+                  _selectedRank = rank;
+                  _errorMessage = null;
+                }),
+        pressedScale: 0.96,
+        child: AnimatedContainer(
+          duration: AppMotion.reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
             color: isOccupied
-                ? Colors.white.withValues(alpha: 0.08)
-                : (isSelected ? color : Colors.white.withValues(alpha: 0.15)),
+                ? Colors.white.withValues(alpha: 0.04)
+                : (isSelected
+                    ? color.withValues(alpha: 0.18)
+                    : AppColors.navySurface.withValues(alpha: 0.65)),
+            borderRadius: BorderRadius.circular(AppRadii.chip),
+            border: Border.all(
+              color: isOccupied
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : (isSelected ? color : Colors.white.withValues(alpha: 0.12)),
+              width: isSelected ? 1.5 : 1,
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: isOccupied ? Colors.white38 : (isSelected ? Colors.black : Colors.white),
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: isOccupied
+                      ? AppColors.textMuted
+                      : (isSelected ? color : AppColors.textPrimary),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11.5,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              isOccupied ? "TAKEN" : price,
-              style: TextStyle(
-                color: isOccupied ? Colors.redAccent.withValues(alpha: 0.7) : (isSelected ? Colors.black87 : color),
-                fontWeight: FontWeight.w800,
-                fontSize: 10,
+              const SizedBox(height: 2),
+              Text(
+                isOccupied ? "TAKEN" : price,
+                style: TextStyle(
+                  color: isOccupied
+                      ? AppColors.danger.withValues(alpha: 0.8)
+                      : (isSelected ? AppColors.textPrimary : color),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 10,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        text,
-        style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0),
+    return Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.1,
       ),
     );
   }
@@ -582,10 +749,24 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+      hintStyle: const TextStyle(
+        color: AppColors.textMuted,
+        fontSize: 13,
+      ),
       filled: true,
-      fillColor: Colors.black.withValues(alpha: 0.3),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      fillColor: AppColors.navySurface.withValues(alpha: 0.72),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+        borderSide: const BorderSide(color: AppColors.borderSubtle, width: 1),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+        borderSide: const BorderSide(color: AppColors.borderSubtle, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+        borderSide: const BorderSide(color: AppColors.cyanAccent, width: 1.5),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );
   }

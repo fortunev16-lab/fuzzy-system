@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 /// Utility functions for URL formatting and validation across the app.
 
 /// Normalizes a raw user input URL into a valid web URL or scheme URL.
@@ -100,3 +103,25 @@ Uri parseMailtoUri(String mailtoUrl) {
 
   return Uri.parse('$path?${encodedPairs.join('&')}');
 }
+
+/// Opens a raw web or mailto URL in an external application.
+Future<void> launchSquadURL(String rawUrl) async {
+  final String trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+
+  final Uri? uri;
+  if (trimmed.toLowerCase().startsWith('mailto:')) {
+    uri = parseMailtoUri(trimmed);
+  } else {
+    final String formatted = formatWebsiteUrl(trimmed);
+    uri = formatted.isEmpty ? null : Uri.tryParse(formatted);
+  }
+  if (uri == null) return;
+
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('SYSLOG: Application Context: Could not launch URL $trimmed: $e');
+  }
+}
+
