@@ -24,6 +24,7 @@ class MosaicBox extends StatelessWidget {
   final Color? primaryTint;
   final double mosaicOpacity;
   final double mosaicDensity;
+  final bool rightSideOnly;
 
   /// Border and depth.
   final Color? borderColor;
@@ -52,6 +53,7 @@ class MosaicBox extends StatelessWidget {
     this.primaryTint,
     this.mosaicOpacity = 0.85,
     this.mosaicDensity = 1.0,
+    this.rightSideOnly = false,
     this.borderColor,
     this.borderOpacity = 0.14,
     this.glowColor,
@@ -123,6 +125,7 @@ class MosaicBox extends StatelessWidget {
                     primaryTint: primaryTint,
                     opacityMultiplier: mosaicOpacity,
                     density: mosaicDensity,
+                    rightSideOnly: rightSideOnly,
                   ),
                 ),
 

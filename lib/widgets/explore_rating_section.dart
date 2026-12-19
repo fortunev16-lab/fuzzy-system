@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/explore_engagement_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
 
 /// Redesigned star rating card for one Explore spotlight.
@@ -149,18 +150,12 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
       helper = 'Tap a star to rate';
     }
 
-    return Container(
+    return MosaicTile(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF16223A), Color(0xFF101827)],
-        ),
-        border: Border.all(color: AppColors.glassBorder),
-        boxShadow: AppElevation.level1,
-      ),
+      borderRadius: AppRadii.card,
+      elevation: 1,
+      accent: AppColors.cyanAccent,
+      mosaicOpacity: 0.35,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

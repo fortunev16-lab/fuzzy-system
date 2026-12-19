@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../services/explore_engagement_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
 import 'squad_button.dart';
 
@@ -41,6 +42,7 @@ class ExploreCommentsList extends StatefulWidget {
 class _ExploreCommentsListState extends State<ExploreCommentsList> {
   StreamSubscription<List<ExploreComment>>? _commentsSub;
   List<ExploreComment>? _comments;
+  int? _cachedCount;
   bool _failed = false;
 
   String get _promoId => widget.promoId.trim();
@@ -48,6 +50,7 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
   @override
   void initState() {
     super.initState();
+    _loadCachedCount();
     _subscribe();
   }
 
@@ -56,9 +59,18 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.promoId != widget.promoId) {
       _comments = null;
+      _cachedCount = null;
       _failed = false;
+      _loadCachedCount();
       _subscribe();
     }
+  }
+
+  Future<void> _loadCachedCount() async {
+    final int? cached =
+        await ExploreEngagementService.instance.cachedCommentCount(_promoId);
+    if (!mounted || cached == null) return;
+    setState(() => _cachedCount = cached);
   }
 
   void _subscribe() {
@@ -99,7 +111,7 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
   @override
   Widget build(BuildContext context) {
     final List<ExploreComment>? comments = _comments;
-    final int? count = _failed && comments == null ? null : comments?.length;
+    final int? count = comments?.length ?? _cachedCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,13 +260,12 @@ class _ExploreCommentCardState extends State<ExploreCommentCard>
       opacity: _fade,
       child: SlideTransition(
         position: _slide,
-        child: Container(
+        child: MosaicTile(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.navySurface.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
-          ),
+          borderRadius: 18,
+          elevation: 0,
+          enableMosaic: false,
+          accent: AppColors.purpleAccent,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

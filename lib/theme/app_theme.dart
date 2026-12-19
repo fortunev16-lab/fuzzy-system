@@ -111,7 +111,25 @@ class AppSpacing {
   static const double pageX = 20;
   static const double pageXCompact = 16;
   static const double sectionGap = 20;
-  static const double navClearance = 108;
+  static const double navClearance = 84;
+
+  // Semantic layout tokens used by every screen.
+  /// Horizontal screen gutter.
+  static const double screenX = pageX;
+  static const double screenXCompact = pageXCompact;
+
+  /// Gap between two sections.
+  static const double sectionSpace = sectionGap;
+
+  /// Gap between a section header and its content.
+  static const double headerGap = sm;
+
+  /// Gap between cards in a grid or list.
+  static const double cardGap = sm;
+  static const double gridGap = md;
+
+  /// Vertical padding at the top of a screen.
+  static const double screenTop = sm;
 
   static const EdgeInsets pagePadding = EdgeInsets.symmetric(
     horizontal: pageX,
@@ -152,11 +170,20 @@ class AppRadii {
 class AppMotion {
   const AppMotion._();
 
+  // Core duration ladder: short / base / long.
+  static const Duration short = Duration(milliseconds: 150);
+  static const Duration base = Duration(milliseconds: 250);
+  static const Duration long = Duration(milliseconds: 350);
+
   static const Duration fast = Duration(milliseconds: 180);
   static const Duration medium = Duration(milliseconds: 280);
   static const Duration slow = Duration(milliseconds: 460);
   static const Duration page = Duration(milliseconds: 320);
+  static const Duration tab = Duration(milliseconds: 260);
   static const Duration idle = Duration(milliseconds: 2600);
+
+  /// Bottom navigation tile glide.
+  static const Duration navMorph = Duration(milliseconds: 340);
 
   /// Explore morph transition: card to full-screen detail and back.
   static const Duration morph = Duration(milliseconds: 460);
@@ -168,6 +195,7 @@ class AppMotion {
 
   static const Curve easeOut = Curves.easeOutCubic;
   static const Curve standard = Curves.easeInOutCubic;
+  static const Curve emphasized = Curves.easeInOutCubicEmphasized;
   static const Curve settle = Curves.easeOutBack;
   static const Curve enter = Curves.easeOutQuart;
 
@@ -322,6 +350,46 @@ class AppDepth {
     colors: [Color(0x00FFFFFF), Color(0x52FFFFFF), Color(0x00FFFFFF)],
     stops: [0.0, 0.5, 1.0],
   );
+}
+
+/// Shared route transition: a short fade-through with a subtle scale and
+/// lift, used for every pushed page. Honors the system reduce-motion flag.
+class SquadPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SquadPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return child;
+    }
+    final Animation<double> curved = CurvedAnimation(
+      parent: animation,
+      curve: AppMotion.emphasizedDecelerate,
+      reverseCurve: AppMotion.emphasizedAccelerate,
+    );
+    // Outgoing page eases down a little as the new page arrives.
+    final Animation<double> secondary = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: AppMotion.easeOut,
+      reverseCurve: AppMotion.easeOut,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
+        child: FadeTransition(
+          opacity: Tween<double>(begin: 1.0, end: 0.85).animate(secondary),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// The single My Squad dark theme.
@@ -573,6 +641,17 @@ class AppTheme {
           AppSpacing.md,
           AppSpacing.md,
         ),
+      ),
+      // One transition behavior for every route on every platform.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SquadPageTransitionsBuilder(),
+          TargetPlatform.iOS: SquadPageTransitionsBuilder(),
+          TargetPlatform.macOS: SquadPageTransitionsBuilder(),
+          TargetPlatform.windows: SquadPageTransitionsBuilder(),
+          TargetPlatform.linux: SquadPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: SquadPageTransitionsBuilder(),
+        },
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(

@@ -4,6 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_typography.dart';
 import 'champion_spotlight_dialog.dart';
 import 'glass_mosaic_texture.dart';
 import 'skeleton.dart';
@@ -381,10 +382,11 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                   Text(
                     "SPOTLIGHT #$rank OPEN",
                     style: TextStyle(
+                      fontFamily: AppFonts.display,
                       color: palette.rankTextColor,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+                      letterSpacing: 0.6,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -392,6 +394,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                     "Feature your song, game, or project globally for 24h!",
                     textAlign: TextAlign.center,
                     style: TextStyle(
+                      fontFamily: AppFonts.body,
                       color: AppColors.textSecondary,
                       fontSize: 12.5,
                       height: 1.4,
@@ -674,15 +677,20 @@ class ChampionSpotlightCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Flexible(
-                              child: Text(
-                                _badgeTitle,
-                                style: TextStyle(
-                                  color: palette.rankTextColor,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.1,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _badgeTitle,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.body,
+                                    color: palette.rankTextColor,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.0,
+                                  ),
                                 ),
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -749,12 +757,14 @@ class ChampionSpotlightCard extends StatelessWidget {
                             Text(
                               projectTitle ?? '@$winnerHandle',
                               style: const TextStyle(
+                                fontFamily: AppFonts.display,
                                 color: Colors.white,
-                                fontSize: 18,
+                                fontSize: 17.5,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
+                                height: 1.18,
+                                letterSpacing: -0.4,
                               ),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),

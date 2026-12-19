@@ -6,23 +6,42 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/explore_promo.dart';
+import '../services/explore_engagement_service.dart';
+import '../services/pulse_analytics_service.dart';
 import '../theme/app_chrome.dart';
 import '../theme/app_theme.dart';
+import '../utils/url_utils.dart';
+import '../widgets/champion_spotlight_dialog.dart';
 import '../widgets/explore_cards.dart';
 import '../widgets/explore_detail_route.dart';
 import '../widgets/explore_morph.dart';
 import '../widgets/explore_spotlight_banner.dart';
 import '../widgets/explore_visuals.dart';
-import '../widgets/pressable_scale.dart';
+import '../widgets/mosaic_tile.dart';
+import '../widgets/squad_button.dart';
+
+class _SpotlightSlot {
+  final int rank;
+  final bool isUnbooked;
+  final ExplorePromo promo;
+
+  const _SpotlightSlot({
+    required this.rank,
+    required this.isUnbooked,
+    required this.promo,
+  });
+}
 
 /// Explore: a premium discovery destination.
 ///
-/// Layout: header with search, category chips, a Featured Spotlight banner
-/// carousel with page dots, a horizontal Trending Now rail, Browse by Category
-/// tiles with live counts, and a New & Noteworthy grid. All content comes from
-/// the existing Firebase `promotions` node. The page owns vertical scrolling.
-/// The carousel only claims horizontal drags, so vertical swipes anywhere on a
-/// banner or card scroll the page.
+/// Layout: a clean header with an on-demand search field, Browse by Category
+/// tiles with live counts, a Featured Spotlight carousel reserved for the 3
+/// paid spotlight slots, a Trending Now rail ranked by ratings, and a
+/// New & Noteworthy grid that skips promos already shown above.
+///
+/// When a category is active or a search is running, the page switches to a
+/// focused results view: hero, trending and category rails step aside, so the
+/// screen stays calm and every promo appears only once.
 class DiscoveryPage extends StatefulWidget {
   const DiscoveryPage({super.key});
 
@@ -33,19 +52,26 @@ class DiscoveryPage extends StatefulWidget {
 class _DiscoveryPageState extends State<DiscoveryPage>
     with AutomaticKeepAliveClientMixin {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   late final PageController _heroPageController;
   final ScrollController _scrollController = ScrollController();
-  final ScrollController _chipScrollController = ScrollController();
   final ValueNotifier<double> _pageValue = ValueNotifier<double>(0.0);
-  final Map<String, GlobalKey> _chipKeys = <String, GlobalKey>{};
   final Map<String, GlobalKey> _imageKeys = <String, GlobalKey>{};
   final Map<String, GlobalKey> _titleKeys = <String, GlobalKey>{};
   final GlobalKey _browseKey = GlobalKey();
   String _selectedCategory = 'All';
+  bool _searchOpen = false;
   bool _detailOpen = false;
 
   static List<Map<String, dynamic>>? _cachedItems;
+  static dynamic _cachedSpotlightRaw;
+  static Map<String, double> _cachedRatings = <String, double>{};
+  static String? _lastSavedPromosJson;
+  static String? _lastSavedSpotlightsJson;
   static bool _hasLoadedOnce = false;
+
+  static const String _promosCacheKey = 'cached_promotions_json_v1';
+  static const String _spotlightsCacheKey = 'cached_spotlights_v1';
 
   @override
   bool get wantKeepAlive => true;
@@ -104,24 +130,67 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   Future<void> _loadFromPrefs() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String? rawJson = prefs.getString('cached_promotions_json_v1');
-      if (rawJson != null && rawJson.isNotEmpty && !_hasLoadedOnce) {
-        final dynamic decoded = json.decode(rawJson);
-        if (decoded is List && mounted) {
-          setState(() {
-            _cachedItems = decoded
+      final String? rawJson = prefs.getString(_promosCacheKey);
+      List<Map<String, dynamic>>? cachedItems;
+      if (rawJson != null && rawJson.isNotEmpty) {
+        try {
+          final dynamic decoded = json.decode(rawJson);
+          if (decoded is List) {
+            cachedItems = decoded
                 .map((e) => Map<String, dynamic>.from(e as Map))
                 .toList();
-          });
-        }
+          }
+        } catch (_) {}
       }
+
+      dynamic spotRaw;
+      final String? spotJson = prefs.getString(_spotlightsCacheKey);
+      if (spotJson != null && spotJson.isNotEmpty) {
+        try {
+          spotRaw = json.decode(spotJson);
+        } catch (_) {}
+      }
+
+      final Map<String, double> cachedRatings =
+          await ExploreEngagementService.instance.cachedRatingsMap();
+
+      if (!mounted) return;
+      setState(() {
+        if (!_hasLoadedOnce && cachedItems != null && cachedItems.isNotEmpty) {
+          _cachedItems = cachedItems;
+        }
+        if (spotRaw != null) {
+          _cachedSpotlightRaw = spotRaw;
+        }
+        if (cachedRatings.isNotEmpty) {
+          _cachedRatings = cachedRatings;
+        }
+      });
     } catch (_) {}
   }
 
-  Future<void> _saveToPrefs(List<Map<String, dynamic>> items) async {
+  void _cachePromos(List<Map<String, dynamic>> items) {
+    try {
+      final String encoded = json.encode(items);
+      if (encoded == _lastSavedPromosJson) return;
+      _lastSavedPromosJson = encoded;
+      _persistString(_promosCacheKey, encoded);
+    } catch (_) {}
+  }
+
+  void _cacheSpotlightRaw(dynamic raw) {
+    try {
+      final String encoded = json.encode(raw);
+      if (encoded == _lastSavedSpotlightsJson) return;
+      _lastSavedSpotlightsJson = encoded;
+      _persistString(_spotlightsCacheKey, encoded);
+    } catch (_) {}
+  }
+
+  Future<void> _persistString(String key, String value) async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setString('cached_promotions_json_v1', json.encode(items));
+      await prefs.setString(key, value);
     } catch (_) {}
   }
 
@@ -137,12 +206,30 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     });
   }
 
+  void _openSearch() {
+    setState(() => _searchOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    if (_searchOpen && mounted) {
+      setState(() => _searchOpen = false);
+    }
+  }
+
   void _resetFilters() {
     _searchController.clear();
-    if (_selectedCategory != 'All') {
-      setState(() => _selectedCategory = 'All');
-    }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (mounted) {
+      setState(() {
+        _selectedCategory = 'All';
+        _searchOpen = false;
+      });
+    }
     if (_heroPageController.hasClients) {
       _heroPageController.jumpToPage(0);
     }
@@ -150,24 +237,12 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   }
 
   void _selectCategory(String label) {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _selectedCategory = label);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final BuildContext? chipContext = _chipKeys[label]?.currentContext;
-      if (chipContext != null) {
-        Scrollable.ensureVisible(
-          chipContext,
-          alignment: 0.5,
-          duration: AppMotion.reduceMotion(context)
-              ? Duration.zero
-              : AppMotion.medium,
-          curve: AppMotion.easeOut,
-        );
-      }
-      if (_heroPageController.hasClients) {
-        _heroPageController.jumpToPage(0);
-      }
-      _pageValue.value = 0;
-    });
+    if (_heroPageController.hasClients) {
+      _heroPageController.jumpToPage(0);
+    }
+    _pageValue.value = 0;
   }
 
   GlobalKey _keyFor(String id, Map<String, GlobalKey> store) {
@@ -183,6 +258,15 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     } finally {
       _detailOpen = false;
     }
+  }
+
+  void _contactPromotions() {
+    launchSquadURL(createMailtoUri(
+      recipient: ExplorePromoContactCard.contactEmail,
+      subject: 'My Squad Promotions',
+      body: 'Hi My Squad team,\n\nI want to promote this on Explore:\n\n'
+          'Title:\nCategory:\nLink:\nDetails:\n',
+    ).toString());
   }
 
   void _scrollToBrowse() {
@@ -203,9 +287,9 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     _heroPageController.removeListener(_onPageScroll);
     _heroPageController.dispose();
     _scrollController.dispose();
-    _chipScrollController.dispose();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    _searchFocus.dispose();
     _pageValue.dispose();
     super.dispose();
   }
@@ -262,6 +346,62 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     return items;
   }
 
+  List<_SpotlightSlot> _parseSpotlightSlots(dynamic raw) {
+    final List<_SpotlightSlot> slots = [];
+    final Map<int, Map<String, dynamic>> rankMap = {};
+    final int now = DateTime.now().millisecondsSinceEpoch;
+
+    if (raw != null) {
+      try {
+        if (raw is Map) {
+          final rootMap = Map<String, dynamic>.from(raw);
+          for (int r = 1; r <= 3; r++) {
+            final key = 'rank_$r';
+            if (rootMap.containsKey(key) && rootMap[key] is Map) {
+              final item = Map<String, dynamic>.from(rootMap[key] as Map);
+              if (PulseAnalyticsService.isSpotlightActive(item, nowMs: now)) {
+                rankMap[r] = item;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    for (int r = 1; r <= 3; r++) {
+      final item = rankMap[r];
+      if (item != null) {
+        final promo = ExplorePromo(
+          id: 'spotlight_rank_$r',
+          title: item['projectTitle']?.toString() ?? 'Featured Project',
+          description: item['shoutout']?.toString() ??
+              item['projectCategory']?.toString() ??
+              '',
+          imageUrl: item['imageUrl']?.toString() ??
+              item['projectImageUrl']?.toString() ??
+              ExplorePromo.fallbackImageUrl,
+          link: item['externalLink']?.toString() ??
+              item['projectLinkUrl']?.toString() ??
+              '',
+          category: item['projectCategory']?.toString() ?? 'spotlight',
+        );
+        slots.add(_SpotlightSlot(rank: r, isUnbooked: false, promo: promo));
+      } else {
+        final promo = ExplorePromo(
+          id: 'unbooked_rank_$r',
+          title: 'Claim Spotlight #$r 🚀',
+          description: 'Feature your project at the top of Explore!',
+          imageUrl: ExplorePromo.fallbackImageUrl,
+          link: '',
+          category: 'spotlight',
+        );
+        slots.add(_SpotlightSlot(rank: r, isUnbooked: true, promo: promo));
+      }
+    }
+
+    return slots;
+  }
+
   List<Map<String, dynamic>> _getDynamicCategories(
     List<Map<String, dynamic>> items,
   ) {
@@ -277,7 +417,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
       'art': Icons.palette_rounded,
     };
 
-    // Skip data categories that already map to a built-in chip, so the list
+    // Skip data categories that already map to a built-in tile, so the list
     // never shows duplicates such as "Apps" and "App".
     final Set<String> seen = {
       'ALL',
@@ -348,10 +488,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   double _lastScrollPixels = 0;
 
-  /// Explore-only chrome behavior: the bottom dock tucks away as the page
-  /// scrolls down and comes back as soon as the user scrolls up or reaches
-  /// the top. Only the page's own vertical scroll (depth 0) is considered,
-  /// so horizontal carousel swipes never move the dock.
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     if (notification is ScrollStartNotification &&
@@ -390,396 +526,515 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
     return StreamBuilder<DatabaseEvent>(
       stream: FirebaseDatabase.instance.ref().child('promotions').onValue,
-      builder: (context, snapshot) {
-        List<Map<String, dynamic>> items = [];
+      builder: (context, promoSnapshot) {
+        return StreamBuilder<DatabaseEvent>(
+          stream: PulseAnalyticsService().getTop3SpotlightsStream(),
+          builder: (context, spotSnapshot) {
+            return StreamBuilder<Map<String, double>>(
+              stream: ExploreEngagementService.instance.allRatingsStream(),
+              builder: (context, ratingsSnapshot) {
+                if (ratingsSnapshot.hasData &&
+                    ratingsSnapshot.data!.isNotEmpty) {
+                  _cachedRatings =
+                      Map<String, double>.from(ratingsSnapshot.data!);
+                }
+                final Map<String, double> ratingsMap =
+                    (ratingsSnapshot.hasData &&
+                            ratingsSnapshot.data!.isNotEmpty)
+                        ? ratingsSnapshot.data!
+                        : _cachedRatings;
 
-        if (snapshot.hasData && snapshot.data!.snapshot.value != null) {
-          items = _parsePromotions(snapshot.data!.snapshot.value);
-          if (items.isNotEmpty) {
-            _cachedItems = List.from(items);
-            _hasLoadedOnce = true;
-            _saveToPrefs(_cachedItems!);
-          }
-        }
+                List<Map<String, dynamic>> items = [];
 
-        if (items.isEmpty && _cachedItems != null && _cachedItems!.isNotEmpty) {
-          items = List.from(_cachedItems!);
-        }
+                if (promoSnapshot.hasData &&
+                    promoSnapshot.data!.snapshot.value != null) {
+                  items = _parsePromotions(promoSnapshot.data!.snapshot.value);
+                  if (items.isNotEmpty) {
+                    _cachedItems = List.from(items);
+                    _hasLoadedOnce = true;
+                    _cachePromos(_cachedItems!);
+                  }
+                }
 
-        if (items.isEmpty) {
-          items = List.from(_defaultPromotions);
-        }
+                if (items.isEmpty &&
+                    _cachedItems != null &&
+                    _cachedItems!.isNotEmpty) {
+                  items = List.from(_cachedItems!);
+                }
 
-        final List<Map<String, dynamic>> categories =
-            _getDynamicCategories(items);
+                if (items.isEmpty) {
+                  items = List.from(_defaultPromotions);
+                }
 
-        final String query = _searchController.text.trim();
-        final List<Map<String, dynamic>> filtered = items.where((item) {
-          final dynamic active = item['active'] ?? true;
-          if (active == false) return false;
-          final String cat = item['category'] as String? ?? 'all';
-          if (!_matchesCategory(cat, _selectedCategory)) return false;
-          if (!_matchesSearch(item, query)) return false;
-          return true;
-        }).toList();
+                final List<Map<String, dynamic>> categories =
+                    _getDynamicCategories(items);
 
-        final bool noMatches = filtered.isEmpty;
+                final String query = _searchController.text.trim();
+                final bool searching = query.isNotEmpty;
+                final bool categoryActive =
+                    _selectedCategory.toLowerCase() != 'all';
+                final bool focusedMode = searching || categoryActive;
 
-        // The promote card always stays as the final spotlight.
-        final List<Map<String, dynamic>> displayList =
-            List<Map<String, dynamic>>.from(filtered);
-        displayList.add({
-          'id': 'contact_promote_squad',
-          'title': 'Promote Your Squad? 🚀',
-          'desc':
-              'Reach thousands of active members. Contact us to feature your project in the Daily Spotlight!',
-          'image':
-              'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png',
-          'link':
-              'mailto:my.squad.global@gmail.com?subject=Squad%20Promotion%20Query',
-          'category': 'promote',
-          'active': true,
-        });
+                final List<Map<String, dynamic>> filtered = items.where((item) {
+                  final dynamic active = item['active'] ?? true;
+                  if (active == false) return false;
+                  final String cat = item['category'] as String? ?? 'all';
+                  // Search covers all categories; browsing uses the tile.
+                  if (!searching &&
+                      !_matchesCategory(cat, _selectedCategory)) {
+                    return false;
+                  }
+                  if (!_matchesSearch(item, query)) return false;
+                  return true;
+                }).toList();
 
-        final List<ExplorePromo> featuredPromos =
-            displayList.map(ExplorePromo.fromMap).toList();
-        final List<ExplorePromo> filteredPromos =
-            filtered.map(ExplorePromo.fromMap).toList();
+                final bool noMatches = filtered.isEmpty;
 
-        // Category tiles with live counts from the active items.
-        final List<Map<String, dynamic>> categoryTiles = categories
-            .where((c) => (c['label'] as String).toLowerCase() != 'all')
-            .map((c) {
-          final String label = c['label'] as String;
-          final int count = items.where((item) {
-            final dynamic active = item['active'] ?? true;
-            if (active == false) return false;
-            final String cat = item['category'] as String? ?? '';
-            return _matchesCategory(cat, label);
-          }).length;
-          return <String, dynamic>{
-            'label': label,
-            'icon': c['icon'],
-            'count': count,
-          };
-        }).toList();
+                // 3 Paid Spotlight slots for the top banner carousel.
+                final dynamic liveSpotRaw = spotSnapshot.data?.snapshot.value;
+                if (liveSpotRaw != null) {
+                  _cacheSpotlightRaw(liveSpotRaw);
+                }
+                final List<_SpotlightSlot> spotlightSlots =
+                    _parseSpotlightSlots(liveSpotRaw ?? _cachedSpotlightRaw);
 
-        final double contentWidth =
-            math.min(screen.width, 840.0) - (gutter * 2);
-        final double bannerHeight = isLandscape
-            ? 184.0
-            : (contentWidth * 0.58).clamp(196.0, 256.0).toDouble();
-        final double trendingWidth = compact ? 128.0 : 144.0;
-        final double trendingHeight =
-            ExploreTrendingCard.heightFor(context, trendingWidth);
-        final double categoryHeight = ExploreCategoryCard.heightFor(context);
-        const double railGap = 12;
+                final List<ExplorePromo> allFilteredPromos =
+                    filtered.map(ExplorePromo.fromMap).toList();
 
-        final int gridColumns = contentWidth >= 620 ? 3 : 2;
-        final double gridTileWidth =
-            (contentWidth - railGap * (gridColumns - 1)) / gridColumns;
-        final double gridTileHeight =
-            gridTileWidth / ExploreGridCard.imageAspect +
-                ExploreGridCard.textBlockFor(context);
-        final double gridAspect = gridTileWidth / gridTileHeight;
+                // Default view: Trending Now ranked by rating, and the grid
+                // skips promos already shown in Trending. Focused view:
+                // only the matching results in one grid.
+                List<ExplorePromo> trendingPromos = [];
+                List<ExplorePromo> gridPromos = [];
+                if (focusedMode) {
+                  gridPromos = allFilteredPromos;
+                } else {
+                  final List<Map<String, dynamic>> ratedItems =
+                      filtered.where((item) {
+                    final String id = item['id']?.toString() ??
+                        item['title']?.toString() ??
+                        '';
+                    return (ratingsMap[id] ?? 0.0) > 0.0;
+                  }).toList();
 
-        return SafeArea(
-          bottom: false,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScrollNotification,
-            child: Scrollbar(
-              controller: _scrollController,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 840),
-                  child: PrimaryScrollController(
-                    controller: _scrollController,
-                    child: CustomScrollView(
+                  ratedItems.sort((a, b) {
+                    final String idA = a['id']?.toString() ??
+                        a['title']?.toString() ??
+                        '';
+                    final String idB = b['id']?.toString() ??
+                        b['title']?.toString() ??
+                        '';
+                    final double rA = ratingsMap[idA] ?? 0.0;
+                    final double rB = ratingsMap[idB] ?? 0.0;
+                    return rB.compareTo(rA);
+                  });
+
+                  final List<Map<String, dynamic>> source =
+                      ratedItems.isNotEmpty ? ratedItems : filtered;
+                  final int maxTrending =
+                      math.min(8, math.max(0, allFilteredPromos.length - 3));
+                  final int trendingCount =
+                      math.min(source.length, maxTrending);
+                  trendingPromos = source
+                      .take(trendingCount)
+                      .map(ExplorePromo.fromMap)
+                      .toList();
+                  final Set<String> shownIds =
+                      trendingPromos.map((p) => p.id).toSet();
+                  gridPromos = allFilteredPromos
+                      .where((p) => !shownIds.contains(p.id))
+                      .toList();
+                }
+
+                // Category tiles with live counts from active items.
+                final List<Map<String, dynamic>> categoryTiles =
+                    categories.map((c) {
+                  final String rawLabel = c['label'] as String;
+                  final bool isAll = rawLabel.toLowerCase() == 'all';
+                  final int count = items.where((item) {
+                    final dynamic active = item['active'] ?? true;
+                    if (active == false) return false;
+                    final String cat = item['category'] as String? ?? '';
+                    return isAll || _matchesCategory(cat, rawLabel);
+                  }).length;
+                  return <String, dynamic>{
+                    'label': isAll ? 'For You' : rawLabel,
+                    'rawLabel': rawLabel,
+                    'icon': c['icon'],
+                    'count': count,
+                  };
+                }).toList();
+
+                final double contentWidth =
+                    math.min(screen.width, 840.0) - (gutter * 2);
+                final double bannerHeight = isLandscape
+                    ? 184.0
+                    : (contentWidth * 0.58).clamp(196.0, 256.0).toDouble();
+                final double trendingWidth = compact ? 128.0 : 144.0;
+                final double trendingHeight =
+                    ExploreTrendingCard.heightFor(context, trendingWidth);
+                final double categoryHeight =
+                    ExploreCategoryCard.heightFor(context);
+                const double railGap = 12;
+
+                final int gridColumns = contentWidth >= 620 ? 3 : 2;
+                final double gridTileWidth =
+                    (contentWidth - railGap * (gridColumns - 1)) / gridColumns;
+                final double gridTileHeight =
+                    gridTileWidth / ExploreGridCard.imageAspect +
+                        ExploreGridCard.textBlockFor(context);
+                final double gridAspect = gridTileWidth / gridTileHeight;
+
+                final String resultTitle;
+                final String resultTrailing;
+                final VoidCallback? resultTrailingTap;
+                if (searching) {
+                  resultTitle = 'Search results';
+                  resultTrailing = '${gridPromos.length} found';
+                  resultTrailingTap = null;
+                } else if (categoryActive) {
+                  resultTitle = '$_selectedCategory spotlights';
+                  resultTrailing = 'Show all';
+                  resultTrailingTap = _resetFilters;
+                } else {
+                  resultTitle = 'New & Noteworthy';
+                  resultTrailing = '${gridPromos.length} spotlights';
+                  resultTrailingTap = null;
+                }
+
+                return SafeArea(
+                  bottom: false,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScrollNotification,
+                    child: Scrollbar(
                       controller: _scrollController,
-                      physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics(),
-                      ),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        // Header, tagline and search.
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              gutter,
-                              AppSpacing.xs,
-                              gutter,
-                              AppSpacing.sm,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildHeader(
-                                  displayList.length,
-                                  onSpringToBottom: () {
-                                    if (!_heroPageController.hasClients) {
-                                      return;
-                                    }
-                                    _heroPageController.animateToPage(
-                                      displayList.length - 1,
-                                      duration: AppMotion.reduceMotion(context)
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 650),
-                                      curve: Curves.fastOutSlowIn,
-                                    );
-                                  },
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 840),
+                          child: PrimaryScrollController(
+                            controller: _scrollController,
+                            child: CustomScrollView(
+                              controller: _scrollController,
+                              physics: const BouncingScrollPhysics(
+                                parent: AlwaysScrollableScrollPhysics(),
+                              ),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              slivers: [
+                                // Header and on-demand search field.
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter,
+                                      AppSpacing.xs,
+                                      gutter,
+                                      AppSpacing.xs,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildHeader(),
+                                        AnimatedSize(
+                                          duration: AppMotion.reduceMotion(
+                                                  context)
+                                              ? Duration.zero
+                                              : AppMotion.medium,
+                                          curve: AppMotion.easeOut,
+                                          alignment: Alignment.topCenter,
+                                          child: _searchOpen
+                                              ? Padding(
+                                                  padding: const EdgeInsets.only(
+                                                    top: 10,
+                                                  ),
+                                                  child: _buildSearchBar(),
+                                                )
+                                              : const SizedBox(height: 0),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(height: 10),
-                                _buildSearchBar(),
+                                // Browse by Category tiles (the single
+                                // category filter, with live counts).
+                                if (!searching && categoryTiles.isNotEmpty) ...[
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        gutter,
+                                        AppSpacing.xs,
+                                        gutter,
+                                        0,
+                                      ),
+                                      child: ExploreSectionHeader(
+                                        title: 'Browse by Category',
+                                        trailing: categoryActive
+                                            ? 'Clear'
+                                            : null,
+                                        onTrailingTap: categoryActive
+                                            ? _resetFilters
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpacing.sm,
+                                        bottom: 4,
+                                      ),
+                                      child: SizedBox(
+                                        height: categoryHeight,
+                                        child: ListView.separated(
+                                          scrollDirection: Axis.horizontal,
+                                          physics:
+                                              const BouncingScrollPhysics(
+                                            parent:
+                                                AlwaysScrollableScrollPhysics(),
+                                          ),
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: gutter,
+                                          ),
+                                          itemCount: categoryTiles.length,
+                                          separatorBuilder: (_, __) =>
+                                              const SizedBox(width: railGap),
+                                          itemBuilder: (context, index) {
+                                            final Map<String, dynamic> tile =
+                                                categoryTiles[index];
+                                            final String label =
+                                                tile['label'] as String;
+                                            final String rawLabel =
+                                                tile['rawLabel'] as String;
+                                            final ExploreCategoryStyle style =
+                                                ExploreCategoryStyle.of(
+                                                    rawLabel);
+                                            final bool selected =
+                                                _selectedCategory
+                                                        .toLowerCase() ==
+                                                    rawLabel.toLowerCase();
+                                            return ExploreCategoryCard(
+                                              label: label,
+                                              icon: style.icon,
+                                              accent: style.accent,
+                                              count: tile['count'] as int,
+                                              selected: selected,
+                                              onTap: () =>
+                                                  _selectCategory(rawLabel),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                // Featured Spotlight carousel (only in the
+                                // default, unfiltered view).
+                                if (!focusedMode) ...[
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        gutter,
+                                        AppSpacing.md,
+                                        gutter,
+                                        0,
+                                      ),
+                                      child: const ExploreSectionHeader(
+                                        title: 'Featured Spotlight',
+                                      ),
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        gutter,
+                                        AppSpacing.sm,
+                                        gutter,
+                                        0,
+                                      ),
+                                      child: SizedBox(
+                                        height: bannerHeight,
+                                        child: _buildSpotlightCarousel(
+                                          spotlightSlots,
+                                          dense: isLandscape,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: _buildPageDots(
+                                          spotlightSlots.length),
+                                    ),
+                                  ),
+                                ],
+                                // Trending Now horizontal rail.
+                                if (!focusedMode &&
+                                    trendingPromos.isNotEmpty) ...[
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        gutter,
+                                        AppSpacing.md,
+                                        gutter,
+                                        0,
+                                      ),
+                                      child: ExploreSectionHeader(
+                                        title: 'Trending Now',
+                                        trailing: 'See all',
+                                        onTrailingTap: _scrollToBrowse,
+                                      ),
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpacing.sm,
+                                        bottom: 4,
+                                      ),
+                                      child: SizedBox(
+                                        height: trendingHeight,
+                                        child: ListView.separated(
+                                          scrollDirection: Axis.horizontal,
+                                          physics:
+                                              const BouncingScrollPhysics(
+                                            parent:
+                                                AlwaysScrollableScrollPhysics(),
+                                          ),
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: gutter,
+                                          ),
+                                          itemCount: trendingPromos.length,
+                                          separatorBuilder: (_, __) =>
+                                              const SizedBox(width: railGap),
+                                          itemBuilder: (context, index) {
+                                            final ExplorePromo promo =
+                                                trendingPromos[index];
+                                            final String base =
+                                                'trending-${promo.id}-$index';
+                                            final double? rating =
+                                                ratingsMap[promo.id];
+                                            return ExploreTrendingCard(
+                                              promo: promo,
+                                              width: trendingWidth,
+                                              rating: rating,
+                                              imageKey:
+                                                  _keyFor(base, _imageKeys),
+                                              titleKey:
+                                                  _keyFor(base, _titleKeys),
+                                              onOpen: _openDetail,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                // Grid header: default or focused results.
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    key: _browseKey,
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter,
+                                      AppSpacing.md,
+                                      gutter,
+                                      AppSpacing.sm,
+                                    ),
+                                    child: ExploreSectionHeader(
+                                      title: resultTitle,
+                                      trailing: resultTrailing,
+                                      onTrailingTap: resultTrailingTap,
+                                    ),
+                                  ),
+                                ),
+                                if (noMatches)
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        gutter,
+                                        0,
+                                        gutter,
+                                        0,
+                                      ),
+                                      child: _buildNoMatchesBanner(
+                                        searching: searching,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  SliverPadding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter,
+                                      0,
+                                      gutter,
+                                      0,
+                                    ),
+                                    sliver: SliverGrid(
+                                      gridDelegate:
+                                          SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: gridColumns,
+                                        crossAxisSpacing: railGap,
+                                        mainAxisSpacing: AppSpacing.md,
+                                        childAspectRatio: gridAspect,
+                                      ),
+                                      delegate: SliverChildBuilderDelegate(
+                                        (context, index) {
+                                          final ExplorePromo promo =
+                                              gridPromos[index];
+                                          final String base =
+                                              'grid-${promo.id}-$index';
+                                          return ExploreGridCard(
+                                            promo: promo,
+                                            imageKey: _keyFor(base, _imageKeys),
+                                            titleKey: _keyFor(base, _titleKeys),
+                                            onOpen: _openDetail,
+                                          );
+                                        },
+                                        childCount: gridPromos.length,
+                                      ),
+                                    ),
+                                  ),
+                                // Free promotions contact card at the bottom.
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter,
+                                      AppSpacing.lg,
+                                      gutter,
+                                      0,
+                                    ),
+                                    child: ExplorePromoContactCard(
+                                      onContact: _contactPromotions,
+                                    ),
+                                  ),
+                                ),
+                                SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: bottomInset +
+                                        AppSpacing.navClearance +
+                                        AppSpacing.md,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ),
-                        // Category chips.
-                        SliverToBoxAdapter(
-                          child: _buildCategoryChips(categories, gutter),
-                        ),
-                        // Featured Spotlight.
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              gutter,
-                              AppSpacing.xs,
-                              gutter,
-                              0,
-                            ),
-                            child: ExploreSectionHeader(
-                              title: 'Featured Spotlight',
-                              trailing: 'View all',
-                              onTrailingTap: _scrollToBrowse,
-                            ),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              gutter,
-                              AppSpacing.sm,
-                              gutter,
-                              0,
-                            ),
-                            child: SizedBox(
-                              height: bannerHeight,
-                              child: _buildCarousel(
-                                featuredPromos,
-                                dense: isLandscape,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: _buildPageDots(featuredPromos.length),
-                          ),
-                        ),
-                        // Trending Now.
-                        if (filteredPromos.isNotEmpty) ...[
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                gutter,
-                                AppSpacing.md,
-                                gutter,
-                                0,
-                              ),
-                              child: ExploreSectionHeader(
-                                title: 'Trending Now',
-                                trailing: 'View all',
-                                onTrailingTap: _scrollToBrowse,
-                              ),
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.sm,
-                                bottom: 4,
-                              ),
-                              child: SizedBox(
-                                height: trendingHeight,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  physics: const BouncingScrollPhysics(
-                                    parent: AlwaysScrollableScrollPhysics(),
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: gutter,
-                                  ),
-                                  itemCount: filteredPromos.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: railGap),
-                                  itemBuilder: (context, index) {
-                                    final ExplorePromo promo =
-                                        filteredPromos[index];
-                                    final String base =
-                                        'trending-${promo.id}-$index';
-                                    return ExploreTrendingCard(
-                                      promo: promo,
-                                      width: trendingWidth,
-                                      imageKey:
-                                          _keyFor(base, _imageKeys),
-                                      titleKey:
-                                          _keyFor(base, _titleKeys),
-                                      onOpen: _openDetail,
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                        // Browse by Category.
-                        if (categoryTiles.isNotEmpty) ...[
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                gutter,
-                                AppSpacing.md,
-                                gutter,
-                                0,
-                              ),
-                              child: const ExploreSectionHeader(
-                                title: 'Browse by Category',
-                              ),
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.sm,
-                                bottom: 4,
-                              ),
-                              child: SizedBox(
-                                height: categoryHeight,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  physics: const BouncingScrollPhysics(
-                                    parent: AlwaysScrollableScrollPhysics(),
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: gutter,
-                                  ),
-                                  itemCount: categoryTiles.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: railGap),
-                                  itemBuilder: (context, index) {
-                                    final Map<String, dynamic> tile =
-                                        categoryTiles[index];
-                                    final String label =
-                                        tile['label'] as String;
-                                    final ExploreCategoryStyle style =
-                                        ExploreCategoryStyle.of(label);
-                                    return ExploreCategoryCard(
-                                      label: label,
-                                      icon: style.icon,
-                                      accent: style.accent,
-                                      count: tile['count'] as int,
-                                      onTap: () => _selectCategory(label),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                        // New & Noteworthy.
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            key: _browseKey,
-                            padding: EdgeInsets.fromLTRB(
-                              gutter,
-                              AppSpacing.md,
-                              gutter,
-                              AppSpacing.sm,
-                            ),
-                            child: ExploreSectionHeader(
-                              title: 'New & Noteworthy',
-                              trailing: '${filteredPromos.length} spotlights',
-                            ),
-                          ),
-                        ),
-                        if (noMatches)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                gutter,
-                                0,
-                                gutter,
-                                0,
-                              ),
-                              child: _buildNoMatchesBanner(),
-                            ),
-                          )
-                        else
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              gutter,
-                              0,
-                              gutter,
-                              bottomInset +
-                                  AppSpacing.navClearance +
-                                  AppSpacing.md,
-                            ),
-                            sliver: SliverGrid(
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: gridColumns,
-                                crossAxisSpacing: railGap,
-                                mainAxisSpacing: AppSpacing.md,
-                                childAspectRatio: gridAspect,
-                              ),
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  final ExplorePromo promo =
-                                      filteredPromos[index];
-                                  final String base =
-                                      'grid-${promo.id}-$index';
-                                  return ExploreGridCard(
-                                    promo: promo,
-                                    imageKey: _keyFor(base, _imageKeys),
-                                    titleKey: _keyFor(base, _titleKeys),
-                                    onOpen: _openDetail,
-                                  );
-                                },
-                                childCount: filteredPromos.length,
-                              ),
-                            ),
-                          ),
-                        if (noMatches)
-                          SliverToBoxAdapter(
-                            child: SizedBox(
-                              height: bottomInset +
-                                  AppSpacing.navClearance +
-                                  AppSpacing.md,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
+                );
+              },
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildHeader(
-    int displayCount, {
-    required VoidCallback onSpringToBottom,
-  }) {
+  Widget _buildHeader() {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final int safeCount = displayCount < 1 ? 1 : displayCount;
-
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
@@ -803,178 +1058,107 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
-        ValueListenableBuilder<double>(
-          valueListenable: _pageValue,
-          builder: (context, page, _) {
-            final int activeIndex = page.round().clamp(0, safeCount - 1);
-            final String currentStr =
-                (activeIndex + 1).toString().padLeft(2, '0');
-            final String totalStr = safeCount.toString().padLeft(2, '0');
-            return Semantics(
-              button: true,
-              label:
-                  'Featured spotlight $currentStr of $totalStr. Jump to the last spotlight.',
-              child: SquadPressable(
-                onTap: onSpringToBottom,
-                semanticLabel: null,
-                pressedScale: 0.95,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.navySurface.withValues(alpha: 0.80),
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(
-                      color: AppColors.cyanAccent.withValues(alpha: 0.24),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        '$currentStr / $totalStr',
-                        style: const TextStyle(
-                          color: AppColors.cyanAccent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+        SquadIconButton(
+          icon: _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+          tooltip: _searchOpen ? 'Close search' : 'Search Explore',
+          onPressed: _searchOpen ? _closeSearch : _openSearch,
+          size: 44,
+          iconColor:
+              _searchOpen ? AppColors.cyanAccent : AppColors.textPrimary,
+          background: AppColors.navySurface.withValues(alpha: 0.80),
+          borderColor: _searchOpen
+              ? AppColors.cyanAccent.withValues(alpha: 0.34)
+              : AppColors.glassBorder,
         ),
       ],
     );
   }
 
   Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.navySurface.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
-      ),
+    return MosaicTile(
+      padding: EdgeInsets.zero,
+      borderRadius: 16,
+      elevation: 1,
+      rightSideOnly: true,
+      mosaicOpacity: 0.5,
       child: SizedBox(
         height: 48,
         child: Row(
-          children: [
-            const SizedBox(width: 14),
-            const Icon(
-              Icons.search_rounded,
-              color: AppColors.textSecondary,
-              size: 20,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                autocorrect: false,
-                onSubmitted: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Search anything...',
-                  hintStyle: TextStyle(
-                    color: AppColors.textMuted.withValues(alpha: 0.9),
-                    fontSize: 13.5,
+                children: [
+                  const SizedBox(width: 14),
+                  const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textSecondary,
+                    size: 20,
                   ),
-                  filled: false,
-                  isDense: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _searchController,
-              builder: (context, value, _) {
-                if (value.text.isEmpty) {
-                  return const SizedBox(width: AppSpacing.sm);
-                }
-                return Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: IconButton(
-                    onPressed: _searchController.clear,
-                    tooltip: 'Clear search',
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: AppColors.textSecondary,
-                      size: 19,
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocus,
+                      textInputAction: TextInputAction.search,
+                      autocorrect: false,
+                      onSubmitted: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Search anything...',
+                        hintStyle: TextStyle(
+                          color: AppColors.textMuted.withValues(alpha: 0.9),
+                          fontSize: 13.5,
+                        ),
+                        filled: false,
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 12),
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
-          ],
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _searchController,
+                    builder: (context, value, _) {
+                      if (value.text.isEmpty) {
+                        return const SizedBox(width: AppSpacing.sm);
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: IconButton(
+                          onPressed: _searchController.clear,
+                          tooltip: 'Clear search',
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.textSecondary,
+                            size: 19,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
         ),
-      ),
     );
   }
 
-  Widget _buildCategoryChips(
-    List<Map<String, dynamic>> categories,
-    double gutter,
-  ) {
-    return SizedBox(
-      height: 52,
-      child: ListView.builder(
-        controller: _chipScrollController,
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 4),
-        itemCount: categories.length,
-        itemBuilder: (context, index) {
-          final Map<String, dynamic> cat = categories[index];
-          final String rawLabel = cat['label'] as String;
-          final String label =
-              rawLabel.toLowerCase() == 'all' ? 'For You' : rawLabel;
-          final bool isSelected =
-              _selectedCategory.toLowerCase() == rawLabel.toLowerCase();
-          final GlobalKey key =
-              _chipKeys.putIfAbsent(rawLabel, () => GlobalKey());
-          return _CategoryChip(
-            key: key,
-            label: label,
-            icon: cat['icon'] as IconData,
-            isSelected: isSelected,
-            onTap: () => _selectCategory(rawLabel),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildNoMatchesBanner() {
+  Widget _buildNoMatchesBanner({required bool searching}) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final String query = _searchController.text.trim();
+    final String message = searching
+        ? 'No spotlights match "$query".'
+        : 'No spotlights in "$_selectedCategory" yet.';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.navySurface.withValues(alpha: 0.84),
-        borderRadius: BorderRadius.circular(AppRadii.cardSmall),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
-      ),
+    return MosaicTile(
+      borderRadius: AppRadii.cardSmall,
+      elevation: 1,
+      accent: AppColors.cyanAccent,
       padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
       child: Row(
         children: [
@@ -986,7 +1170,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(
-              'No spotlights in "$_selectedCategory" yet.',
+              message,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: textTheme.bodySmall?.copyWith(
@@ -1004,8 +1188,8 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     );
   }
 
-  Widget _buildCarousel(
-    List<ExplorePromo> promos, {
+  Widget _buildSpotlightCarousel(
+    List<_SpotlightSlot> slots, {
     required bool dense,
   }) {
     return PageView.builder(
@@ -1015,10 +1199,10 @@ class _DiscoveryPageState extends State<DiscoveryPage>
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      itemCount: promos.length,
+      itemCount: slots.length,
       itemBuilder: (context, index) {
-        final ExplorePromo promo = promos[index];
-        final String base = 'banner-${promo.id}-$index';
+        final _SpotlightSlot slot = slots[index];
+        final String base = 'banner-spotlight-${slot.rank}-$index';
         return AnimatedBuilder(
           animation: _pageValue,
           builder: (context, _) {
@@ -1034,8 +1218,17 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: ExploreSpotlightBanner(
-                    promo: promo,
+                    promo: slot.promo,
                     dense: dense,
+                    rank: slot.rank,
+                    isUnbooked: slot.isUnbooked,
+                    onTapUnbooked: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) =>
+                            ChampionSpotlightDialog(initialRank: slot.rank),
+                      );
+                    },
                     imageKey: _keyFor(base, _imageKeys),
                     titleKey: _keyFor(base, _titleKeys),
                     onOpen: _openDetail,
@@ -1084,98 +1277,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           ),
         );
       },
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _CategoryChip({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bool reduce = AppMotion.reduceMotion(context);
-
-    return Semantics(
-      selected: isSelected,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: SquadPressable(
-          onTap: onTap,
-          semanticLabel: label,
-          child: SizedBox(
-            height: 44,
-            child: Center(
-              child: AnimatedContainer(
-                duration:
-                    reduce ? Duration.zero : const Duration(milliseconds: 200),
-                curve: AppMotion.easeOut,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  gradient: isSelected ? AppColors.primaryGradient : null,
-                  color: isSelected
-                      ? null
-                      : AppColors.navySurface.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isSelected
-                        ? Colors.white.withValues(alpha: 0.24)
-                        : Colors.white.withValues(alpha: 0.08),
-                    width: 1,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppColors.cyanAccent.withValues(alpha: 0.24),
-                            blurRadius: 12,
-                            spreadRadius: -3,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      icon,
-                      size: 15,
-                      color: isSelected
-                          ? AppColors.onAccent
-                          : AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: isSelected
-                            ? AppColors.onAccent
-                            : AppColors.textPrimary,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

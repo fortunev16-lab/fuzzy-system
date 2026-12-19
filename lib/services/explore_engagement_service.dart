@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'pulse_analytics_service.dart';
@@ -49,9 +52,106 @@ class ExploreEngagementService {
   static const int minRating = 1;
   static const int maxRating = 5;
 
+  static const String _ratingsMapCacheKey = 'explore_ratings_map_v1';
+
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   Future<String> currentUid() => PulseAnalyticsService().getDeviceId();
+
+  // ---------------------------------------------------------------------------
+  // Offline cache helpers. Featured content, rating summaries and comment
+  // counts are cached locally. Images and comment bodies are not cached.
+  // ---------------------------------------------------------------------------
+
+  String _summaryCacheKey(String promoId) =>
+      'explore_rating_summary_v1_$promoId';
+  String _commentCountCacheKey(String promoId) =>
+      'explore_comment_count_v1_$promoId';
+
+  Future<ExploreRatingSummary?> _readCachedSummary(String promoId) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_summaryCacheKey(promoId));
+      if (raw == null || raw.isEmpty) return null;
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final num average =
+          decoded['average'] is num ? decoded['average'] as num : 0;
+      final num count = decoded['count'] is num ? decoded['count'] as num : 0;
+      final dynamic my = decoded['myRating'];
+      final int? myRating = my is num ? my.toInt() : null;
+      if (count.toInt() <= 0 && myRating == null) return null;
+      return ExploreRatingSummary(
+        average: average.toDouble(),
+        count: count.toInt(),
+        myRating: myRating,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeCachedSummary(
+    String promoId,
+    ExploreRatingSummary summary,
+  ) async {
+    try {
+      // Keep the last useful summary if an empty/offline event arrives.
+      if (summary.count <= 0 && summary.myRating == null) return;
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _summaryCacheKey(promoId),
+        jsonEncode(<String, dynamic>{
+          'average': summary.average,
+          'count': summary.count,
+          'myRating': summary.myRating,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<int?> cachedCommentCount(String promoId) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(_commentCountCacheKey(promoId));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeCommentCount(String promoId, int count) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_commentCountCacheKey(promoId), count);
+    } catch (_) {}
+  }
+
+  Future<Map<String, double>> cachedRatingsMap() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_ratingsMapCacheKey);
+      if (raw == null || raw.isEmpty) return <String, double>{};
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! Map) return <String, double>{};
+      final Map<String, double> ratings = <String, double>{};
+      decoded.forEach((dynamic key, dynamic value) {
+        if (value is num && value > 0) {
+          ratings[key.toString()] = value.toDouble();
+        }
+      });
+      return ratings;
+    } catch (_) {
+      return <String, double>{};
+    }
+  }
+
+  Future<void> _writeCachedRatingsMap(Map<String, double> ratings) async {
+    try {
+      if (ratings.isEmpty) return;
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_ratingsMapCacheKey, jsonEncode(ratings));
+    } catch (_) {}
+  }
 
   Future<String> currentHandle(String uid) async {
     try {
@@ -102,6 +202,8 @@ class ExploreEngagementService {
             createdAt: createdAt,
           ));
         });
+        // Cache the live count (not the comment bodies) for offline display.
+        unawaited(_writeCommentCount(promoId, comments.length));
       }
       comments.sort(
         (ExploreComment a, ExploreComment b) =>
@@ -134,12 +236,19 @@ class ExploreEngagementService {
   }
 
   Stream<ExploreRatingSummary> ratingStream(String promoId) async* {
+    final ExploreRatingSummary? cached = await _readCachedSummary(promoId);
+    if (cached != null) yield cached;
     final String uid = await currentUid();
     yield* _database
         .ref('explore_ratings')
         .child(promoId)
         .onValue
-        .map((DatabaseEvent event) => _parseRatings(event.snapshot.value, uid));
+        .map((DatabaseEvent event) {
+      final ExploreRatingSummary summary =
+          _parseRatings(event.snapshot.value, uid);
+      unawaited(_writeCachedSummary(promoId, summary));
+      return summary;
+    });
   }
 
   Future<void> setRating(String promoId, int rating) async {
@@ -184,5 +293,41 @@ class ExploreEngagementService {
       count: count,
       myRating: myRating,
     );
+  }
+
+  /// Stream of average ratings for all promos: Map<promoId, averageRating>.
+  /// Emits the cached map first so Trending Now stays ranked offline.
+  Stream<Map<String, double>> allRatingsStream() async* {
+    final Map<String, double> cached = await cachedRatingsMap();
+    if (cached.isNotEmpty) yield cached;
+    yield* _database.ref('explore_ratings').onValue.map((DatabaseEvent event) {
+      final Map<String, double> ratings = <String, double>{};
+      final dynamic raw = event.snapshot.value;
+      if (raw is Map) {
+        raw.forEach((dynamic promoId, dynamic val) {
+          if (val is! Map) return;
+          double sum = 0;
+          int count = 0;
+          val.forEach((dynamic uid, dynamic ratingVal) {
+            if (ratingVal is! Map) return;
+            final dynamic rawRating = ratingVal['rating'];
+            final num? parsed = rawRating is num
+                ? rawRating
+                : num.tryParse(rawRating?.toString() ?? '');
+            if (parsed != null && parsed >= minRating && parsed <= maxRating) {
+              sum += parsed.toDouble();
+              count++;
+            }
+          });
+          if (count > 0) {
+            ratings[promoId.toString()] = sum / count;
+          }
+        });
+        if (ratings.isNotEmpty) {
+          unawaited(_writeCachedRatingsMap(ratings));
+        }
+      }
+      return ratings;
+    });
   }
 }

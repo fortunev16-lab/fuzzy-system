@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -15,6 +14,8 @@ import 'screens/discovery_screen.dart';
 import 'widgets/sliding_background.dart';
 import 'widgets/mysquad_splash.dart';
 import 'widgets/leaderboard_sheet.dart';
+import 'widgets/mosaic_bottom_nav.dart';
+import 'widgets/mosaic_tile.dart';
 import 'widgets/welcome_dialog.dart';
 import 'widgets/premium_gradient_card.dart';
 import 'widgets/squad_button.dart';
@@ -105,7 +106,8 @@ class _InitializerState extends State<Initializer> {
     if (!_splashDone || (!ready && !_forceReady)) {
       return MySquadSplash(
         onComplete: () {
-          _fallbackTimer?.cancel();
+          // Keep the fallback timer alive. If the sync provider stalls (for
+          // example offline), the app still opens once the timer fires.
           if (mounted) setState(() => _splashDone = true);
         },
       );
@@ -121,13 +123,24 @@ class MainContainer extends StatefulWidget {
 }
 
 class MainContainerState extends State<MainContainer>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _currentIndex = 0;
   final PageController _pageController = PageController();
+  late final AnimationController _tabController;
+  late final Animation<double> _tabCurve;
 
   @override
   void initState() {
     super.initState();
+    _tabController = AnimationController(
+      vsync: this,
+      duration: AppMotion.tab,
+      value: 1.0,
+    );
+    _tabCurve = CurvedAnimation(
+      parent: _tabController,
+      curve: AppMotion.emphasizedDecelerate,
+    );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkFirstLaunch();
@@ -138,6 +151,7 @@ class MainContainerState extends State<MainContainer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tabController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -183,14 +197,13 @@ class MainContainerState extends State<MainContainer>
 
   void changePage(int index) {
     AppChrome.resetExploreDock();
-    setState(() {
-      _currentIndex = index;
-      _pageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    });
+    if (index == _currentIndex) return;
+    final bool reduce = AppMotion.reduceMotion(context);
+    setState(() => _currentIndex = index);
+    // Jump straight to the target tab (no long multi-page slide) and let the
+    // page settle in with a short fade and lift. Swiping still uses PageView.
+    _pageController.jumpToPage(index);
+    if (!reduce) _tabController.forward(from: 0);
   }
 
   @override
@@ -207,18 +220,35 @@ class MainContainerState extends State<MainContainer>
         child: Scaffold(
           extendBody: true,
           backgroundColor: Colors.transparent,
-          body: PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              if (index != 1) AppChrome.resetExploreDock();
-              setState(() => _currentIndex = index);
+          body: AnimatedBuilder(
+            animation: _tabCurve,
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                if (index != 1) AppChrome.resetExploreDock();
+                if (index != _currentIndex) {
+                  setState(() => _currentIndex = index);
+                }
+              },
+              children: [
+                DashboardPage(onOpenLeaderboard: () => changePage(2)),
+                const DiscoveryPage(),
+                const LeaderboardPage(),
+                const ProfilePage(),
+              ],
+            ),
+            builder: (context, child) {
+              // Keep the wrapper tree stable so the PageView state (and its
+              // current page) is never rebuilt while the transition ends.
+              final double t = _tabCurve.value;
+              return Opacity(
+                opacity: 0.4 + 0.6 * t,
+                child: Transform.translate(
+                  offset: Offset(0, (1 - t) * 12),
+                  child: child,
+                ),
+              );
             },
-            children: const [
-              DashboardPage(),
-              DiscoveryPage(),
-              LeaderboardPage(),
-              ProfilePage(),
-            ],
           ),
           bottomNavigationBar: ValueListenableBuilder<bool>(
             valueListenable: AppChrome.exploreDockCollapsed,
@@ -248,131 +278,32 @@ class MainContainerState extends State<MainContainer>
   Widget _buildPremiumNavBar() {
     final bool isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
-    final bool reduce = AppMotion.reduceMotion(context);
-    return SafeArea(
-      top: false,
-      minimum: EdgeInsets.only(bottom: isLandscape ? 6 : 10),
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: isLandscape ? 56 : 16,
+    return MosaicBottomNav(
+      currentIndex: _currentIndex,
+      onSelect: changePage,
+      dense: isLandscape,
+      destinations: const [
+        MosaicNavDestination(
+          icon: Icons.grid_view_outlined,
+          activeIcon: Icons.grid_view_rounded,
+          label: 'Hub',
         ),
-        height: isLandscape ? 58 : 68,
-        decoration: BoxDecoration(
-          color: const Color(0xFF0B1220).withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(isLandscape ? 24 : 28),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.09),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.55),
-              blurRadius: 28,
-              spreadRadius: -4,
-              offset: const Offset(0, 12),
-            ),
-            BoxShadow(
-              color: AppColors.cyanAccent.withValues(alpha: 0.06),
-              blurRadius: 20,
-              spreadRadius: -4,
-              offset: const Offset(0, 4),
-            ),
-          ],
+        MosaicNavDestination(
+          icon: Icons.explore_outlined,
+          activeIcon: Icons.explore_rounded,
+          label: 'Explore',
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(isLandscape ? 24 : 28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.25,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                        child: _buildNavItem(0, Icons.grid_view_rounded,
-                            Icons.grid_view_outlined, "Hub", reduce)),
-                    Expanded(
-                        child: _buildNavItem(1, Icons.explore_rounded,
-                            Icons.explore_outlined, "Explore", reduce)),
-                    Expanded(
-                        child: _buildNavItem(2, Icons.stars_rounded,
-                            Icons.stars_outlined, "Squad", reduce)),
-                    Expanded(
-                        child: _buildNavItem(3, Icons.person_rounded,
-                            Icons.person_outline_rounded, "Me", reduce)),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        MosaicNavDestination(
+          icon: Icons.stars_outlined,
+          activeIcon: Icons.stars_rounded,
+          label: 'Squad',
         ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(
-    int index,
-    IconData activeIcon,
-    IconData inactiveIcon,
-    String label,
-    bool reduce,
-  ) {
-    final bool isActive = _currentIndex == index;
-    final bool isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-
-    return Semantics(
-      selected: isActive,
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: () => changePage(index),
-        behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: reduce ? Duration.zero : AppMotion.medium,
-                curve: AppMotion.easeOut,
-                width: isActive ? (isLandscape ? 52 : 58) : 44,
-                height: isLandscape ? 28 : 30,
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.cyanAccent.withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: reduce ? Duration.zero : AppMotion.fast,
-                    child: Icon(
-                      isActive ? activeIcon : inactiveIcon,
-                      key: ValueKey<bool>(isActive),
-                      color:
-                          isActive ? AppColors.cyanAccent : AppColors.textMuted,
-                      size: isLandscape ? 19 : 21,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: reduce ? Duration.zero : AppMotion.fast,
-                style: TextStyle(
-                  color: isActive ? AppColors.textPrimary : AppColors.textMuted,
-                  fontSize: isLandscape ? 10 : 11,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  letterSpacing: 0.1,
-                ),
-                child: Text(label),
-              ),
-            ],
-          ),
+        MosaicNavDestination(
+          icon: Icons.person_outline_rounded,
+          activeIcon: Icons.person_rounded,
+          label: 'Me',
         ),
-      ),
+      ],
     );
   }
 }
@@ -482,7 +413,7 @@ class _ProfilePageState extends State<ProfilePage>
                   _buildMembershipCard(provider),
                   const SizedBox(height: AppSpacing.sm),
                   _buildStatsRow(provider),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.sectionSpace),
                   Text(
                     'SETTINGS',
                     style: textTheme.labelMedium?.copyWith(
@@ -493,13 +424,11 @@ class _ProfilePageState extends State<ProfilePage>
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.cardSurface.withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      border:
-                          Border.all(color: AppColors.glassBorder, width: 1),
-                    ),
+                  MosaicTile(
+                    padding: EdgeInsets.zero,
+                    borderRadius: AppRadii.card,
+                    elevation: 1,
+                    accent: AppColors.cyanAccent,
                     child: Column(
                       children: [
                         _buildSettingTile(
@@ -768,17 +697,16 @@ class _ProfilePageState extends State<ProfilePage>
 
   Widget _buildStatPill(
       IconData icon, Color color, String value, String label) {
-    return Container(
+    return MosaicTile(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(AppRadii.cardSmall),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
-      ),
+      borderRadius: AppRadii.cardSmall,
+      elevation: 1,
+      accent: color,
+      mosaicOpacity: 0.4,
       child: Column(
         children: [
           Icon(icon, color: color, size: 18),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

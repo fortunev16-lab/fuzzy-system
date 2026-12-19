@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/sync_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/share_utils.dart';
-import 'glass_mosaic_texture.dart';
+import 'mosaic_tile.dart';
 import 'skeleton.dart';
 import 'squad_button.dart';
 
@@ -45,190 +45,219 @@ class _PulseStatsMosaicState extends State<PulseStatsMosaic> {
   Widget build(BuildContext context) {
     final SyncProvider provider = context.watch<SyncProvider>();
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final BorderRadius radius = BorderRadius.circular(AppRadii.card + 2);
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: AppGradients.panel,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
-        boxShadow: AppElevation.level1,
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          children: [
-            Positioned(
-              left: -50,
-              top: -60,
-              child: IgnorePointer(
-                child: Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppColors.cyanAccent.withValues(alpha: 0.14),
-                        Colors.transparent,
-                      ],
-                    ),
+    return MosaicTile(
+      borderRadius: AppRadii.card,
+      elevation: 1,
+      accent: AppColors.cyanAccent,
+      mosaicVariant: 4,
+      mosaicOpacity: 0.38,
+      rightSideOnly: true,
+      padding: EdgeInsets.zero,
+      child: Stack(
+        children: [
+          Positioned(
+            left: -50,
+            top: -60,
+            child: IgnorePointer(
+              child: Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppColors.cyanAccent.withValues(alpha: 0.14),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
             ),
-            const Positioned.fill(
-              child: GlassMosaicOverlay(
-                variant: 4,
-                theme: GlassMosaicTheme.cyanTeal,
-                opacityMultiplier: 0.32,
-                density: 0.55,
-              ),
-            ),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: AppDepth.topSheen),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 10, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'YOUR PULSE',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: AppColors.cyanAccent,
-                            fontSize: 10,
-                            letterSpacing: 1.5,
-                          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 10, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'YOUR PULSE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: AppColors.cyanAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.5,
                         ),
                       ),
-                      SquadIconButton(
-                        icon: Icons.ios_share_rounded,
-                        onPressed: () => shareSquadApp(provider),
-                        tooltip: 'Share My Squad',
-                        iconSize: 17,
-                        iconColor: AppColors.textPrimary,
-                        background: Colors.white.withValues(alpha: 0.08),
-                        borderColor: AppColors.glassBorder,
-                      ),
-                    ],
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.orangeAccent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color:
-                                AppColors.orangeAccent.withValues(alpha: 0.26),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.local_fire_department_rounded,
-                          color: AppColors.coralAccent,
-                          size: 21,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                '${provider.streak}',
-                                style: textTheme.displaySmall?.copyWith(
-                                  fontSize: 30,
-                                  height: 1.0,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
+                    ),
+                    SquadIconButton(
+                      icon: Icons.ios_share_rounded,
+                      onPressed: () => shareSquadApp(provider),
+                      tooltip: 'Share My Squad',
+                      iconSize: 17,
+                      iconColor: AppColors.textPrimary,
+                      background: Colors.white.withValues(alpha: 0.08),
+                      borderColor: AppColors.glassBorder,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                FutureBuilder<List<String>>(
+                  future: _activeDatesFuture,
+                  builder: (context, snapshot) {
+                    final bool loading =
+                        snapshot.connectionState == ConnectionState.waiting &&
+                            !snapshot.hasData;
+                    final List<String> activeDates =
+                        snapshot.data ?? const <String>[];
+                    final List<_WeekDay> days = _buildWeek(
+                      activeDates: activeDates,
+                      isActive: provider.isActive,
+                    );
+                    final int completed =
+                        days.where((_WeekDay d) => d.done).length;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color:
+                                    AppColors.orangeAccent.withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.orangeAccent
+                                      .withValues(alpha: 0.26),
                                 ),
                               ),
-                              const SizedBox(width: 7),
-                              Text(
-                                'day streak',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              child: const Icon(
+                                Icons.local_fire_department_rounded,
+                                color: AppColors.coralAccent,
+                                size: 23,
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FutureBuilder<List<String>>(
-                        future: _activeDatesFuture,
-                        builder: (context, snapshot) {
-                          final List<String> activeDates =
-                              snapshot.data ?? const <String>[];
-                          final int completed = _completedThisWeek(
-                            activeDates: activeDates,
-                            isActive: provider.isActive,
-                          );
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
                             ),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.mintAccent.withValues(alpha: 0.12),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadii.pill),
-                            ),
-                            child: Text(
-                              '$completed/7',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: AppColors.mintAccent,
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Text(
+                                          '${provider.streak}',
+                                          style:
+                                              textTheme.displaySmall?.copyWith(
+                                            fontSize: 31,
+                                            height: 1.0,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Text(
+                                          'day streak',
+                                          style:
+                                              textTheme.bodyMedium?.copyWith(
+                                            color: AppColors.textSecondary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  if (loading)
+                                    const SquadSkeleton(
+                                      width: 130,
+                                      height: 10,
+                                      borderRadius: 5,
+                                    )
+                                  else
+                                    Text(
+                                      '$completed of 7 days active this week',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  FutureBuilder<List<String>>(
-                    future: _activeDatesFuture,
-                    builder: (context, snapshot) {
-                      final bool loading =
-                          snapshot.connectionState == ConnectionState.waiting &&
-                              !snapshot.hasData;
-                      final List<String> activeDates =
-                          snapshot.data ?? const <String>[];
-                      final List<_WeekDay> days = _buildWeek(
-                        activeDates: activeDates,
-                        isActive: provider.isActive,
-                      );
-                      final int completed =
-                          days.where((_WeekDay d) => d.done).length;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                            const SizedBox(width: 8),
+                            if (loading)
+                              const SquadSkeleton(
+                                width: 44,
+                                height: 44,
+                                shape: BoxShape.circle,
+                              )
+                            else
+                              Semantics(
+                                label:
+                                    '$completed of 7 days active this week',
+                                excludeSemantics: true,
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Positioned.fill(
+                                        child: CircularProgressIndicator(
+                                          value: completed / 7,
+                                          strokeWidth: 4.5,
+                                          strokeCap: StrokeCap.round,
+                                          backgroundColor: Colors.white
+                                              .withValues(alpha: 0.08),
+                                          valueColor:
+                                              const AlwaysStoppedAnimation<Color>(
+                                            AppColors.mintAccent,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '$completed/7',
+                                        style:
+                                            textTheme.labelSmall?.copyWith(
+                                          color: AppColors.mintAccent,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures()
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(width: 12),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Row(
                             children: [
                               for (final _WeekDay day in days)
                                 Expanded(
@@ -236,37 +265,27 @@ class _PulseStatsMosaicState extends State<PulseStatsMosaic> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '$completed of 7 days active this week',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   static const List<String> _labels = [
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
 
   List<_WeekDay> _buildWeek({
@@ -286,19 +305,15 @@ class _PulseStatsMosaicState extends State<PulseStatsMosaic> {
       if (isToday && isActive) {
         done = true;
       }
-      days.add(_WeekDay(label: _labels[i], active: isToday, done: done));
+      days.add(_WeekDay(
+        label: _labels[i],
+        active: isToday,
+        done: done,
+      ));
     }
     return days;
   }
 
-  int _completedThisWeek({
-    required List<String> activeDates,
-    required bool isActive,
-  }) {
-    final List<_WeekDay> days =
-        _buildWeek(activeDates: activeDates, isActive: isActive);
-    return days.where((_WeekDay d) => d.done).length;
-  }
 }
 
 class _WeekDay {
@@ -333,70 +348,82 @@ class _DayCell extends StatelessWidget {
             ? AppColors.mintAccent
             : Colors.white.withValues(alpha: 0.10));
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (loading)
-            const SquadSkeleton(width: 28, height: 28, shape: BoxShape.circle)
-          else
-            AnimatedContainer(
-              duration: reduce ? Duration.zero : AppMotion.medium,
-              curve: AppMotion.easeOut,
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: fill,
+    final String state = day.active
+        ? (day.done ? 'today, active' : 'today, not active yet')
+        : (day.done ? 'active' : 'not active');
+
+    return Semantics(
+      label: '${day.label}: $state',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading)
+              const SquadSkeleton(
+                width: 30,
+                height: 30,
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: borderColor,
-                  width: day.active ? 1.8 : 1.0,
+              )
+            else
+              AnimatedContainer(
+                duration: reduce ? Duration.zero : AppMotion.medium,
+                curve: AppMotion.easeOut,
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: fill,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: borderColor,
+                    width: day.active ? 1.8 : 1.0,
+                  ),
+                  boxShadow: day.done && !day.active
+                      ? [
+                          BoxShadow(
+                            color: AppColors.mintAccent.withValues(alpha: 0.22),
+                            blurRadius: 8,
+                            spreadRadius: -2,
+                          ),
+                        ]
+                      : null,
                 ),
-                boxShadow: day.done && !day.active
-                    ? [
-                        BoxShadow(
-                          color: AppColors.mintAccent.withValues(alpha: 0.22),
-                          blurRadius: 8,
-                          spreadRadius: -2,
-                        ),
-                      ]
-                    : null,
+                child: Center(
+                  child: day.active
+                      ? const Icon(
+                          Icons.local_fire_department_rounded,
+                          color: AppColors.coralAccent,
+                          size: 16,
+                        )
+                      : (day.done
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.navySurface,
+                              size: 16,
+                            )
+                          : const SizedBox.shrink()),
+                ),
               ),
-              child: Center(
-                child: day.active
-                    ? const Icon(
-                        Icons.local_fire_department_rounded,
-                        color: AppColors.coralAccent,
-                        size: 15,
-                      )
-                    : (day.done
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: AppColors.navySurface,
-                            size: 15,
-                          )
-                        : const SizedBox.shrink()),
-              ),
-            ),
-          const SizedBox(height: 5),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              day.label.substring(0, 1),
-              maxLines: 1,
-              style: TextStyle(
-                color: day.active
-                    ? AppColors.mintAccent
-                    : (day.done
-                        ? AppColors.textSecondary
-                        : AppColors.textMuted),
-                fontSize: 10,
-                fontWeight: day.active ? FontWeight.w700 : FontWeight.w500,
+            const SizedBox(height: 5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                day.label.substring(0, 3),
+                maxLines: 1,
+                style: TextStyle(
+                  color: day.active
+                      ? AppColors.mintAccent
+                      : (day.done
+                          ? AppColors.textSecondary
+                          : AppColors.textMuted),
+                  fontSize: 9.5,
+                  fontWeight: day.active ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

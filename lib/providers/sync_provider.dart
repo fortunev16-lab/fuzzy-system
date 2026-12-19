@@ -66,15 +66,22 @@ class SyncProvider with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       
-      final bool running = await PayloadService().isAnchorRunning();
+      final bool running = await PayloadService()
+          .isAnchorRunning()
+          .timeout(const Duration(seconds: 2), onTimeout: () => false);
       
       _legalConsentGiven = prefs.getBool('legal_consent_v8') ?? false;
-      _isOptimized = await PayloadService().checkBatteryOptimization();
+      _isOptimized = await PayloadService()
+          .checkBatteryOptimization()
+          .timeout(const Duration(seconds: 2), onTimeout: () => false);
       
       _handle = prefs.getString('pulse_handle') ?? 'Friend_${math.Random().nextInt(9999)}';
       _tagline = prefs.getString('pulse_tagline') ?? '';
       _celebrationShown = prefs.getBool('celebration_done_v1') ?? false;
       _referralCode = prefs.getString('my_referral_code') ?? '';
+      _memberCount = prefs.getInt('cached_member_count') ?? 0;
+      _kenyaMemberCount = prefs.getInt('cached_kenya_member_count') ?? 0;
+      _streak = prefs.getInt('pulse_streak') ?? 0;
 
       if (running) {
         _isActive = true;
@@ -97,11 +104,23 @@ class SyncProvider with ChangeNotifier {
       _globalStatsSubscription = PulseAnalyticsService().getGlobalStatsStream().listen((event) {
         if (event.snapshot.value != null && event.snapshot.value is Map) {
           final data = Map<dynamic, dynamic>.from(event.snapshot.value as Map);
+          bool statsChanged = false;
           if (data['total_members'] != null) {
-            _memberCount = (data['total_members'] as num).toInt();
+            final int next = (data['total_members'] as num).toInt();
+            if (next != _memberCount) {
+              _memberCount = next;
+              statsChanged = true;
+            }
           }
           if (data['kenya_members'] != null) {
-            _kenyaMemberCount = (data['kenya_members'] as num).toInt();
+            final int next = (data['kenya_members'] as num).toInt();
+            if (next != _kenyaMemberCount) {
+              _kenyaMemberCount = next;
+              statsChanged = true;
+            }
+          }
+          if (statsChanged) {
+            unawaited(_cacheGlobalStats());
           }
           notifyListeners();
         }
@@ -197,12 +216,28 @@ class SyncProvider with ChangeNotifier {
     
     await _recordActiveDate();
 
-    await PulseAnalyticsService().syncUserStats(
-      handle: _handle,
-      isActive: _isActive,
-      tagline: _tagline,
-      streak: _streak,
+    // Do not block startup on network writes. When offline, these calls can
+    // hang; they keep running in the background when a connection exists.
+    unawaited(
+      PulseAnalyticsService()
+          .syncUserStats(
+            handle: _handle,
+            isActive: _isActive,
+            tagline: _tagline,
+            streak: _streak,
+          )
+          .catchError((Object e) {
+            debugPrint('SYSLOG: Background stats sync skipped: $e');
+          }),
     );
+  }
+
+  Future<void> _cacheGlobalStats() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('cached_member_count', _memberCount);
+      await prefs.setInt('cached_kenya_member_count', _kenyaMemberCount);
+    } catch (_) {}
   }
 
   Future<void> _recordActiveDate() async {

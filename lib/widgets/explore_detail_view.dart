@@ -12,7 +12,7 @@ import 'explore_comments_section.dart';
 import 'explore_morph.dart';
 import 'explore_rating_section.dart';
 import 'explore_visuals.dart';
-import 'pressable_scale.dart';
+import 'mosaic_tile.dart';
 import 'squad_button.dart';
 
 /// Full-screen Explore spotlight detail.
@@ -442,20 +442,18 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool reduce = AppMotion.reduceMotion(context);
-    return SquadPressable(
+    return MosaicTile(
       onTap: onTap,
       semanticLabel: semanticLabel,
       pressedScale: 0.95,
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppColors.navySurface.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(AppRadii.cardSmall),
-          border: Border.all(color: AppColors.glassBorder),
-        ),
-        child: Center(
-          child: FittedBox(
+      borderRadius: AppRadii.cardSmall,
+      elevation: 1,
+      enableMosaic: false,
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      accent: AppColors.cyanAccent,
+      child: Center(
+        child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -490,7 +488,6 @@ class _ActionTile extends StatelessWidget {
               ],
             ),
           ),
-        ),
       ),
     );
   }

@@ -38,12 +38,19 @@ class SquadDialogShell extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
+        // Shared dialog entrance: fade + rounded-corner scale morph.
         child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: reduce ? 1.0 : 0.96, end: 1.0),
-          duration: reduce ? Duration.zero : AppMotion.medium,
-          curve: AppMotion.easeOut,
-          builder: (context, scale, animatedChild) {
-            return Transform.scale(scale: scale, child: animatedChild);
+          tween: Tween<double>(begin: reduce ? 1.0 : 0.0, end: 1.0),
+          duration: reduce ? Duration.zero : AppMotion.base,
+          curve: AppMotion.emphasizedDecelerate,
+          builder: (context, progress, animatedChild) {
+            return Opacity(
+              opacity: progress.clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: 0.94 + 0.06 * progress,
+                child: animatedChild,
+              ),
+            );
           },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.sheet),

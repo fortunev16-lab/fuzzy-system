@@ -5,15 +5,19 @@ import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'explore_morph.dart';
 import 'explore_visuals.dart';
+import 'glass_mosaic_texture.dart';
+import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
 
 /// Full-bleed featured spotlight banner: image backdrop, category badge,
-/// title, short description and an Explore action. The whole banner is one
-/// tap target and opens the full spotlight sheet, where likes, comments,
-/// star ratings, share and the action link live.
+/// title, short description and an Explore action. Supports paid spotlight
+/// ranks (Rank 1, 2, 3) and unbooked slot states.
 class ExploreSpotlightBanner extends StatelessWidget {
   final ExplorePromo promo;
   final bool dense;
+  final int? rank;
+  final bool isUnbooked;
+  final VoidCallback? onTapUnbooked;
   final GlobalKey? imageKey;
   final GlobalKey? titleKey;
   final ValueChanged<ExploreMorphSource> onOpen;
@@ -23,6 +27,9 @@ class ExploreSpotlightBanner extends StatelessWidget {
     required this.promo,
     required this.onOpen,
     this.dense = false,
+    this.rank,
+    this.isUnbooked = false,
+    this.onTapUnbooked,
     this.imageKey,
     this.titleKey,
   });
@@ -40,13 +47,17 @@ class ExploreSpotlightBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isUnbooked) {
+      return _buildUnbookedCard(context);
+    }
+
     final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
-    final String badgeLabel = promo.isPromote
-        ? 'FEATURED'
-        : (promo.category.isEmpty ? 'FEATURED' : promo.category.toUpperCase());
+    final String badgeLabel = _getBadgeLabel();
     final String subtitle = promo.isPromote
         ? 'Promote your project'
-        : '${_capitalize(promo.category)} spotlight';
+        : (rank != null
+            ? 'Featured Spotlight #$rank'
+            : '${_capitalize(promo.category)} spotlight');
 
     return Semantics(
       button: true,
@@ -80,6 +91,13 @@ class ExploreSpotlightBanner extends StatelessWidget {
                   child: ExploreImage(
                     src: promo.imageUrl,
                     fallbackAccent: style.accent,
+                  ),
+                ),
+                Positioned.fill(
+                  child: GlassMosaicOverlay(
+                    rightSideOnly: true,
+                    opacityMultiplier: 0.5,
+                    primaryTint: style.accent,
                   ),
                 ),
                 // Left-to-right shade so text stays readable on any image.
@@ -254,9 +272,237 @@ class ExploreSpotlightBanner extends StatelessWidget {
     );
   }
 
+  String _getBadgeLabel() {
+    if (rank == 1) return 'SPOTLIGHT #1 CHAMPION';
+    if (rank == 2) return 'SPOTLIGHT #2 FEATURE';
+    if (rank == 3) return 'SPOTLIGHT #3 FEATURE';
+    if (promo.isPromote) return 'FEATURED';
+    return promo.category.isEmpty ? 'FEATURED' : promo.category.toUpperCase();
+  }
+
+  Widget _buildUnbookedCard(BuildContext context) {
+    final int r = rank ?? 1;
+    final String badge = 'SPOTLIGHT #$r AVAILABLE';
+    final String title = 'Claim Spotlight #$r 🚀';
+    const String desc =
+        'Feature your project at the top of Explore! Reach thousands of active members.';
+
+    return MosaicTile(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      borderRadius: 24,
+      accent: AppColors.goldAccent,
+      elevation: 2,
+      rightSideOnly: true,
+      mosaicOpacity: 0.6,
+      onTap: () => onTapUnbooked?.call(),
+      semanticLabel: 'Book Spotlight Rank #$r',
+      child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.goldAccent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            border: Border.all(
+                              color: AppColors.goldAccent.withValues(alpha: 0.60),
+                            ),
+                          ),
+                          child: Text(
+                            badge,
+                            style: const TextStyle(
+                              fontFamily: AppFonts.body,
+                              color: AppColors.goldAccent,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: dense ? 6 : 8),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          desc,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFonts.body,
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                        SizedBox(height: dense ? 8 : 12),
+                        Container(
+                          height: dense ? 34 : 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.goldGradient,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Book Now',
+                                style: TextStyle(
+                                  fontFamily: AppFonts.body,
+                                  color: AppColors.onAccent,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                color: AppColors.onAccent,
+                                size: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+      ),
+    );
+  }
+
   static String _capitalize(String value) {
     final String v = value.trim();
     if (v.isEmpty) return 'Spotlight';
     return v[0].toUpperCase() + v.substring(1);
+  }
+}
+
+/// Free promotions contact card shown at the bottom of Explore. It follows the
+/// same layout as the unbooked paid spotlight card, but there is no payment:
+/// the tap opens an email to the My Squad team.
+class ExplorePromoContactCard extends StatelessWidget {
+  static const String contactEmail = 'my.squad.global@gmail.com';
+
+  final VoidCallback? onContact;
+
+  const ExplorePromoContactCard({super.key, this.onContact});
+
+  @override
+  Widget build(BuildContext context) {
+    return MosaicTile(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      borderRadius: 24,
+      accent: AppColors.cyanAccent,
+      elevation: 2,
+      rightSideOnly: true,
+      mosaicOpacity: 0.6,
+      onTap: () => onContact?.call(),
+      semanticLabel: 'Contact us for free promotions',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.cyanAccent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: AppColors.cyanAccent.withValues(alpha: 0.60),
+              ),
+            ),
+            child: const Text(
+              'FREE PROMOTIONS',
+              style: TextStyle(
+                fontFamily: AppFonts.body,
+                color: AppColors.cyanAccent,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Promote with no fee',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ExploreSpotlightBanner.titleStyle,
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Have a promo to share? Message our team and we post it on Explore for free.',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Row(
+            children: [
+              Icon(
+                Icons.mail_outline_rounded,
+                color: AppColors.textSecondary,
+                size: 14,
+              ),
+              SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  contactEmail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Contact us',
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    color: AppColors.onAccent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: 6),
+                Icon(
+                  Icons.mail_rounded,
+                  color: AppColors.onAccent,
+                  size: 15,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

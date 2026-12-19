@@ -7,6 +7,7 @@ import '../providers/sync_provider.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_theme.dart';
 import 'champion_spotlight_dialog.dart';
+import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
 import 'premium_gradient_card.dart';
 
@@ -108,9 +109,9 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
                 ),
                 const SizedBox(height: 3),
                 Text('Leaderboard', style: textTheme.headlineLarge),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.headerGap),
                 _buildSpotlightHeader(),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.sectionSpace),
                 Row(
                   children: [
                     const Icon(
@@ -586,19 +587,15 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     final userMap = Map<dynamic, dynamic>.from(user as Map);
     final handle = PulseAnalyticsService.extractNickname(userMap);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: PremiumGradientCard(
-        category: isMe
-            ? PremiumCardCategory.spotlightTeal
-            : PremiumCardCategory.gaming,
-        waveVariant: index,
-        borderRadius: AppRadii.cardSmall,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        borderOpacity: isMe ? 0.50 : 0.18,
-        shadowOpacity: isMe ? 0.16 : 0.08,
-        enableGlassMosaic: false,
-        child: Row(
+    return MosaicTile(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      borderRadius: AppRadii.cardSmall,
+      elevation: isMe ? 2 : 1,
+      accent: isMe ? AppColors.cyanAccent : AppColors.purpleAccent,
+      selected: isMe,
+      mosaicVariant: index,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
           children: [
             SizedBox(
               width: 26,
@@ -772,7 +769,6 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
                 ),
               ),
           ],
-        ),
       ),
     );
   }

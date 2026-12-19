@@ -28,6 +28,9 @@ class GlassMosaicOverlay extends StatelessWidget {
   /// Density factor controlling how many tiles appear (1.0 = full layout).
   final double density;
 
+  /// Restricts floating tiles strictly to 2-3 tiles on the right side of the box.
+  final bool rightSideOnly;
+
   const GlassMosaicOverlay({
     super.key,
     this.variant = 0,
@@ -35,6 +38,7 @@ class GlassMosaicOverlay extends StatelessWidget {
     this.primaryTint,
     this.opacityMultiplier = 1.0,
     this.density = 1.0,
+    this.rightSideOnly = false,
   });
 
   @override
@@ -47,6 +51,7 @@ class GlassMosaicOverlay extends StatelessWidget {
           primaryTint: primaryTint,
           opacityMultiplier: opacityMultiplier,
           density: density,
+          rightSideOnly: rightSideOnly,
         ),
         child: const SizedBox.expand(),
       ),
@@ -62,6 +67,7 @@ class GlassMosaicPainter extends CustomPainter {
   final Color? primaryTint;
   final double opacityMultiplier;
   final double density;
+  final bool rightSideOnly;
 
   GlassMosaicPainter({
     required this.variant,
@@ -69,6 +75,7 @@ class GlassMosaicPainter extends CustomPainter {
     this.primaryTint,
     required this.opacityMultiplier,
     required this.density,
+    this.rightSideOnly = false,
   });
 
   @override
@@ -139,10 +146,33 @@ class GlassMosaicPainter extends CustomPainter {
     List<Color> colors,
   ) {
     final List<_MosaicTileData> list = [];
-    final int v = variant.abs() % 8;
+
+    final List<List<double>> rightSideLayouts = [
+      // 3 tiles on the right side
+      [
+        0.82, 0.22, 22, 5, 0.12, 0, 10,
+        0.88, 0.68, 16, 4, 0.09, 1, -12,
+        0.72, 0.50, 14, 4, 0.07, 2, 18,
+      ],
+      [
+        0.85, 0.18, 20, 5, 0.11, 1, -8,
+        0.76, 0.75, 24, 6, 0.13, 0, 15,
+        0.90, 0.48, 15, 4, 0.08, 2, -5,
+      ],
+      [
+        0.80, 0.25, 24, 6, 0.12, 2, 12,
+        0.86, 0.72, 18, 4, 0.09, 0, -15,
+        0.70, 0.82, 14, 4, 0.06, 1, 8,
+      ],
+      [
+        0.84, 0.22, 22, 5, 0.11, 0, -10,
+        0.78, 0.68, 18, 4, 0.08, 1, 14,
+        0.88, 0.85, 15, 4, 0.07, 2, 5,
+      ],
+    ];
 
     // Floating tile anchors (x, y, size, radius, alpha, colorIndex, rotationDeg).
-    final List<List<double>> layouts = [
+    final List<List<double>> fullLayouts = [
       // Layout 0
       [
         0.82, 0.15, 26, 6, 0.12, 0, 0,
@@ -212,6 +242,9 @@ class GlassMosaicPainter extends CustomPainter {
       ],
     ];
 
+    final List<List<double>> layouts =
+        rightSideOnly ? rightSideLayouts : fullLayouts;
+    final int v = variant.abs() % layouts.length;
     final List<double> raw = layouts[v];
     final int layoutCount = raw.length ~/ 7;
     final double safeDensity = density.clamp(0.0, 1.0);
@@ -334,7 +367,8 @@ class GlassMosaicPainter extends CustomPainter {
         oldDelegate.theme != theme ||
         oldDelegate.primaryTint != primaryTint ||
         oldDelegate.opacityMultiplier != opacityMultiplier ||
-        oldDelegate.density != density;
+        oldDelegate.density != density ||
+        oldDelegate.rightSideOnly != rightSideOnly;
   }
 }
 

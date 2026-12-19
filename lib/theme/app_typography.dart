@@ -12,10 +12,12 @@ class AppFonts {
   const AppFonts._();
 
   /// Display and heading family. Used for big statements and titles.
-  static const String display = 'Manrope';
+  /// Sora: a square, technical display face that fits the mosaic identity.
+  static const String display = 'Sora';
 
   /// Body family. Used for reading text, labels and controls.
-  static const String body = 'PlusJakartaSans';
+  /// Inter: a neutral, highly legible UI face with clear numerals.
+  static const String body = 'Inter';
 }
 
 /// Type scale for My Squad. Sizes, weights, line heights and tracking live
@@ -172,15 +174,12 @@ class AppTypeScale {
 /// Registers the bundled font licenses so they show in the app licenses page.
 void registerAppFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    final String manrope =
-        await rootBundle.loadString('assets/fonts/licenses/Manrope-OFL.txt');
-    yield LicenseEntryWithLineBreaks(const <String>['Manrope'], manrope);
+    final String inter =
+        await rootBundle.loadString('assets/fonts/licenses/Inter-OFL.txt');
+    yield LicenseEntryWithLineBreaks(const <String>['Inter'], inter);
 
-    final String jakarta = await rootBundle
-        .loadString('assets/fonts/licenses/PlusJakartaSans-OFL.txt');
-    yield LicenseEntryWithLineBreaks(
-      const <String>['Plus Jakarta Sans'],
-      jakarta,
-    );
+    final String sora = await rootBundle
+        .loadString('assets/fonts/licenses/Sora-OFL.txt');
+    yield LicenseEntryWithLineBreaks(const <String>['Sora'], sora);
   });
 }

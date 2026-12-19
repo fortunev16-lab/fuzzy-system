@@ -72,7 +72,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
         borderRadius: radius,
         gradient: active ? AppGradients.waveActive : AppGradients.wave,
         border: Border.all(
-          color: accent.withValues(alpha: active ? 0.38 : 0.30),
+          color: accent.withValues(alpha: active ? 0.40 : 0.28),
           width: 1,
         ),
         boxShadow: AppElevation.lift(accent, glow: active ? 0.26 : 0.18),
@@ -94,7 +94,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                           center: Alignment(-0.7 + (t * 1.4), -0.9),
                           radius: 1.5,
                           colors: [
-                            accent.withValues(alpha: 0.20),
+                            accent.withValues(alpha: 0.22),
                             const Color(0xFF6D5DF6).withValues(alpha: 0.07),
                             Colors.transparent,
                           ],
@@ -139,12 +139,28 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                 decoration: BoxDecoration(gradient: AppDepth.topSheen),
               ),
             ),
+            // Thin specular line on the top edge.
+            const Positioned(
+              top: 0,
+              left: 26,
+              right: 26,
+              child: IgnorePointer(
+                child: SizedBox(
+                  height: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: AppDepth.topHighlightLine,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                18,
-                isLandscape ? 10 : 16,
-                18,
-                isLandscape ? 10 : 16,
+                20,
+                isLandscape ? 12 : 18,
+                20,
+                isLandscape ? 12 : 18,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,7 +177,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       ),
                     ],
                   ),
-                  SizedBox(height: isLandscape ? 6 : 10),
+                  SizedBox(height: isLandscape ? 6 : 12),
                   AnimatedSwitcher(
                     duration: AppMotion.duration(context, AppMotion.medium),
                     switchInCurve: AppMotion.enter,
@@ -170,44 +186,40 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       alignment: Alignment.centerLeft,
                       children: [...previous, if (current != null) current],
                     ),
-                    child: Row(
+                    child: Column(
                       key: ValueKey<String>(title),
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.headlineLarge?.copyWith(
-                                  fontSize: isLandscape ? 19 : 22,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              if (!isLandscape) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  subtitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 12,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ],
-                            ],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            style: textTheme.headlineLarge?.copyWith(
+                              fontSize: isLandscape ? 20 : 25,
+                              height: 1.12,
+                              letterSpacing: -0.5,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          maxLines: isLandscape ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSubtle,
+                            fontSize: 12.5,
+                            height: 1.38,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  SizedBox(height: isLandscape ? 8 : 12),
+                  SizedBox(height: isLandscape ? 8 : 14),
                   PulseHubSlider(
                     isActive: provider.isActive,
                     isInitializing: provider.isInitializing,
@@ -233,50 +245,26 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       }
                     },
                   ),
-                  SizedBox(height: isLandscape ? 8 : 10),
-                  Row(
+                  SizedBox(height: isLandscape ? 8 : 12),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _LivePulseDot(active: active),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          '${formatCount(provider.memberCount)} members',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.textSubtle,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
+                      _HeroStat(
+                        leading: _LivePulseDot(active: active),
+                        value: formatCount(provider.memberCount),
+                        label: 'members',
                       ),
-                      if (provider.kenyaMemberCount > 0) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
-                          child: Container(
-                            width: 3,
-                            height: 3,
-                            decoration: const BoxDecoration(
-                              color: AppColors.textMuted,
-                              shape: BoxShape.circle,
-                            ),
+                      if (provider.kenyaMemberCount > 0)
+                        _HeroStat(
+                          leading: const Text(
+                            '🇰🇪',
+                            style: TextStyle(fontSize: 11, height: 1.25),
                           ),
+                          value: formatCount(provider.kenyaMemberCount),
+                          label: 'in Kenya',
                         ),
-                        Flexible(
-                          child: Text(
-                            '${formatCount(provider.kenyaMemberCount)} in Kenya 🇰🇪',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: AppColors.textSubtle,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures()
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],
@@ -285,6 +273,46 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Compact stat pair: a small marker, a bold count and a quiet label.
+class _HeroStat extends StatelessWidget {
+  final Widget leading;
+  final String value;
+  final String label;
+
+  const _HeroStat({
+    required this.leading,
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle? base = Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        leading,
+        const SizedBox(width: 6),
+        Text(
+          value,
+          style: base?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: base?.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 }
@@ -299,7 +327,7 @@ class _Eyebrow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
+        color: Colors.black.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
@@ -330,44 +358,50 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final String label =
         initializing ? 'CONNECTING' : (active ? 'CONNECTED' : 'INVITE');
-    return AnimatedContainer(
-      duration: AppMotion.duration(context, AppMotion.medium),
-      curve: AppMotion.easeOut,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: accent.withValues(alpha: 0.30)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (initializing)
-            SizedBox(
-              width: 9,
-              height: 9,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.6,
-                color: accent,
-              ),
-            )
-          else
-            Icon(
-              active ? Icons.check_circle_rounded : Icons.touch_app_rounded,
-              color: accent,
-              size: 11,
-            ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+    return Semantics(
+      label: initializing
+          ? 'Connecting to the wave'
+          : (active ? 'Connected to the wave' : 'Not connected yet'),
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, AppMotion.medium),
+        curve: AppMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(color: accent.withValues(alpha: 0.32)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (initializing)
+              SizedBox(
+                width: 9,
+                height: 9,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.6,
+                  color: accent,
                 ),
-          ),
-        ],
+              )
+            else
+              Icon(
+                active ? Icons.check_circle_rounded : Icons.touch_app_rounded,
+                color: accent,
+                size: 11,
+              ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -412,45 +446,48 @@ class _LivePulseDotState extends State<_LivePulseDot>
   @override
   Widget build(BuildContext context) {
     final Color color = widget.active ? AppColors.online : AppColors.cyanAccent;
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final double t = Curves.easeInOut.transform(_pulse.value);
-        return SizedBox(
-          width: 14,
-          height: 14,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(
-                opacity: 0.20 + (0.35 * (1 - t)) * (widget.active ? 1 : 0.45),
-                child: Container(
-                  width: 7 + (7 * t),
-                  height: 7 + (7 * t),
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, _) {
+          final double t = Curves.easeInOut.transform(_pulse.value);
+          return SizedBox(
+            width: 12,
+            height: 12,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Opacity(
+                  opacity:
+                      0.20 + (0.35 * (1 - t)) * (widget.active ? 1 : 0.45),
+                  child: Container(
+                    width: 6 + (6 * t),
+                    height: 6 + (6 * t),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 6,
+                  height: 6,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: color,
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.6),
+                        blurRadius: 5,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.6),
-                      blurRadius: 5,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

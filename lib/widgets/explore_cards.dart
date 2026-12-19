@@ -5,12 +5,13 @@ import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'explore_morph.dart';
 import 'explore_visuals.dart';
-import 'pressable_scale.dart';
+import 'mosaic_tile.dart';
 
 /// Small portrait card used in the horizontal Trending Now rail.
 class ExploreTrendingCard extends StatelessWidget {
   final ExplorePromo promo;
   final double width;
+  final double? rating;
   final GlobalKey? imageKey;
   final GlobalKey? titleKey;
   final ValueChanged<ExploreMorphSource> onOpen;
@@ -20,6 +21,7 @@ class ExploreTrendingCard extends StatelessWidget {
     required this.promo,
     required this.width,
     required this.onOpen,
+    this.rating,
     this.imageKey,
     this.titleKey,
   });
@@ -37,12 +39,17 @@ class ExploreTrendingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
-    final BorderRadius radius = BorderRadius.circular(cornerRadius);
 
-    return Semantics(
-      button: true,
-      label: 'Open ${promo.title}',
-      child: SquadPressable(
+    return SizedBox(
+      width: width,
+      child: MosaicTile(
+        padding: EdgeInsets.zero,
+        borderRadius: cornerRadius,
+        accent: style.accent,
+        elevation: 1,
+        rightSideOnly: true,
+        mosaicOpacity: 0.5,
+        semanticLabel: 'Open ${promo.title}',
         onTap: () => onOpen(
           ExploreMorphSource.capture(
             context: context,
@@ -53,92 +60,114 @@ class ExploreTrendingCard extends StatelessWidget {
             cornerRadius: cornerRadius,
           ),
         ),
-        pressedScale: 0.97,
-        semanticLabel: null,
-        child: SizedBox(
-          width: width,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.navySurface.withValues(alpha: 0.92),
-              borderRadius: radius,
-              border: Border.all(color: AppColors.glassBorder),
-              boxShadow: AppElevation.level1,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(
+              aspectRatio: 1.0,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SizedBox(
+                    key: imageKey,
+                    child: ExploreImage(
+                      src: promo.imageUrl,
+                      fallbackAccent: style.accent,
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.30),
+                          ],
+                          stops: const [0.6, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (rating != null && rating! > 0)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          border: Border.all(
+                            color: AppColors.goldAccent.withValues(alpha: 0.5),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              color: AppColors.goldAccent,
+                              size: 11,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              rating!.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            child: ClipRRect(
-              borderRadius: radius,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AspectRatio(
-                    aspectRatio: 1.0,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        SizedBox(
-                          key: imageKey,
-                          child: ExploreImage(
-                            src: promo.imageUrl,
-                            fallbackAccent: style.accent,
-                          ),
-                        ),
-                        IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.black.withValues(alpha: 0.30),
-                                ],
-                                stops: const [0.6, 1.0],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                  SizedBox(
+                    key: titleKey,
+                    child: Text(
+                      promo.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          key: titleKey,
-                          child: Text(
-                            promo.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          promo.isPromote
-                              ? 'Promote your project'
-                              : (promo.description.isEmpty
-                                  ? '${styleName(promo.category)} spotlight'
-                                  : promo.description),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.body,
-                            color: AppColors.textSecondary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 3),
+                  Text(
+                    promo.isPromote
+                        ? 'Promote your project'
+                        : (promo.description.isEmpty
+                            ? '${styleName(promo.category)} spotlight'
+                            : promo.description),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.body,
+                      color: AppColors.textSecondary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.3,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -161,11 +190,16 @@ class ExploreTrendingCard extends StatelessWidget {
 }
 
 /// Category tile with live item count. Tapping it filters the page.
+///
+/// The icon, label and count are always centered vertically and horizontally
+/// inside the tile, with fixed icon size, gap and single-line ellipsis text,
+/// so every card balances at any width and text scale.
 class ExploreCategoryCard extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color accent;
   final int count;
+  final bool selected;
   final VoidCallback onTap;
 
   const ExploreCategoryCard({
@@ -175,88 +209,91 @@ class ExploreCategoryCard extends StatelessWidget {
     required this.accent,
     required this.count,
     required this.onTap,
+    this.selected = false,
   });
+
+  static const double width = 104;
+  static const double _iconBox = 22;
+  static const double _iconGap = AppSpacing.xxs;
+  static const double _lineGap = 1;
+  static const double _verticalPad = AppSpacing.xs;
+  static const double _horizontalPad = AppSpacing.xs;
 
   static double heightFor(BuildContext context) {
     final TextScaler ts = MediaQuery.textScalerOf(context);
-    final double textBlock = (ts.scale(13) * 1.3).ceilToDouble() +
-        (ts.scale(10.5) * 1.35).ceilToDouble() +
-        3;
-    return (textBlock + 20).clamp(64.0, 110.0);
+    final double labelH = (ts.scale(11) * 1.25).ceilToDouble();
+    final double countH = (ts.scale(9) * 1.3).ceilToDouble();
+    final double content =
+        _iconBox + _iconGap + labelH + _lineGap + countH + _verticalPad * 2;
+    return content.clamp(58.0, 104.0);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: false,
-      label: '$label, $count ${count == 1 ? 'item' : 'items'}',
-      child: SquadPressable(
+    return SizedBox(
+      width: width,
+      height: heightFor(context),
+      child: MosaicTile(
+        padding: const EdgeInsets.symmetric(
+          horizontal: _horizontalPad,
+          vertical: _verticalPad,
+        ),
+        borderRadius: 14,
+        accent: accent,
+        selected: selected,
+        elevation: selected ? 2 : 1,
+        rightSideOnly: true,
+        mosaicOpacity: 0.55,
         onTap: onTap,
-        pressedScale: 0.97,
-        semanticLabel: null,
-        child: Container(
-          width: 152,
-          height: heightFor(context),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(AppColors.navySurface, accent, 0.18) ??
-                    AppColors.navySurface,
-                AppColors.navySurface.withValues(alpha: 0.92),
-              ],
-            ),
-            border: Border.all(color: accent.withValues(alpha: 0.30)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
+        semanticLabel: '$label, $count ${count == 1 ? 'item' : 'items'}',
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: _iconBox,
+                height: _iconBox,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: accent.withValues(alpha: 0.26)),
+                  color: accent.withValues(alpha: selected ? 0.28 : 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: accent.withValues(alpha: selected ? 0.62 : 0.26),
+                  ),
                 ),
-                child: Icon(icon, color: accent, size: 18),
+                child: Icon(
+                  selected ? Icons.check_rounded : icon,
+                  color: accent,
+                  size: 13,
+                ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$count ${count == 1 ? 'item' : 'items'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        color: AppColors.textSecondary,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: _iconGap),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppFonts.body,
+                  color: AppColors.textPrimary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: _lineGap),
+              Text(
+                '$count ${count == 1 ? 'item' : 'items'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppFonts.body,
+                  color: AppColors.textSecondary,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w500,
+                  height: 1.3,
                 ),
               ),
             ],
@@ -313,73 +350,79 @@ class ExploreGridCard extends StatelessWidget {
             ? '${ExploreTrendingCard.styleName(promo.category)} spotlight'
             : promo.description);
 
-    return Semantics(
-      button: true,
-      label: 'Open ${promo.title}',
-      child: SquadPressable(
-        onTap: () => onOpen(
-          ExploreMorphSource.capture(
-            context: context,
-            promo: promo,
-            imageKey: imageKey,
-            titleKey: titleKey,
-            titleStyle: titleStyle,
-            cornerRadius: cornerRadius,
-          ),
+    return MosaicTile(
+      padding: EdgeInsets.zero,
+      borderRadius: cornerRadius,
+      accent: style.accent,
+      elevation: 1,
+      rightSideOnly: true,
+      mosaicOpacity: 0.45,
+      semanticLabel: 'Open ${promo.title}',
+      onTap: () => onOpen(
+        ExploreMorphSource.capture(
+          context: context,
+          promo: promo,
+          imageKey: imageKey,
+          titleKey: titleKey,
+          titleStyle: titleStyle,
+          cornerRadius: cornerRadius,
         ),
-        pressedScale: 0.975,
-        semanticLabel: null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: imageAspect,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    SizedBox.expand(
-                      key: imageKey,
-                      child: ExploreImage(
-                        src: promo.imageUrl,
-                        fallbackAccent: style.accent,
-                      ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: imageAspect,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(cornerRadius),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SizedBox.expand(
+                    key: imageKey,
+                    child: ExploreImage(
+                      src: promo.imageUrl,
+                      fallbackAccent: style.accent,
                     ),
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.42),
-                            ],
-                            stops: const [0.5, 1.0],
-                          ),
+                  ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.42),
+                          ],
+                          stops: const [0.5, 1.0],
                         ),
                       ),
                     ),
-                    if (badgeLabel.isNotEmpty)
-                      Positioned(
-                        left: 8,
-                        top: 8,
-                        right: 8,
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: ExploreCategoryBadge(
-                            label: badgeLabel,
-                            accent: style.accent,
-                          ),
+                  ),
+                  if (badgeLabel.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      right: 8,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: ExploreCategoryBadge(
+                          label: badgeLabel,
+                          accent: style.accent,
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Expanded(
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -433,8 +476,8 @@ class ExploreGridCard extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
