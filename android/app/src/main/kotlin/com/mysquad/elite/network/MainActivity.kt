@@ -23,6 +23,11 @@ import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.os.Bundle
 import java.util.concurrent.Executors
 import kotlin.io.endsWith
 import kotlin.io.path.exists
@@ -32,6 +37,58 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.mysquad.elite.network/pulse"
     private val TAG = "SquadCore"
     private val executor = Executors.newSingleThreadExecutor()
+
+    // Re-hides the bottom navigation bar after it is revealed (for example
+    // by a swipe or after the keyboard closes).
+    private val navHideHandler = Handler(Looper.getMainLooper())
+    private val navHideRunnable = Runnable { hideNavigationBar() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // When the user reveals the bottom bar, hide it again shortly after.
+        // It stays usable only briefly and never remains on screen while the
+        // app is in front.
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+            if (insets.isVisible(WindowInsetsCompat.Type.navigationBars())) {
+                scheduleNavigationBarHide(1500)
+            }
+            insets
+        }
+        scheduleNavigationBarHide(100)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        scheduleNavigationBarHide(120)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) scheduleNavigationBarHide(80)
+    }
+
+    override fun onDestroy() {
+        navHideHandler.removeCallbacks(navHideRunnable)
+        super.onDestroy()
+    }
+
+    private fun scheduleNavigationBarHide(delayMs: Long) {
+        navHideHandler.removeCallbacks(navHideRunnable)
+        navHideHandler.postDelayed(navHideRunnable, delayMs)
+    }
+
+    private fun hideNavigationBar() {
+        try {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            // Transient bars: a swipe can reveal the bar, then it hides again.
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        } catch (e: Exception) {
+            Log.w(TAG, "System UI: could not hide navigation bar: ${e.message}")
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

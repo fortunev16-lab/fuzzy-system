@@ -497,7 +497,25 @@ class PulseAnalyticsService {
     return expiresAt == 0 || now < expiresAt;
   }
 
-  Future<void> bookPaidSpotlight({
+  static const String _defaultSpotlightImageUrl =
+      'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png';
+
+  /// Accepts only a short http(s) URL. Anything else (for example a large
+  /// Base64 data URL) becomes the default artwork URL.
+  static String _safeSpotlightImageUrl(String value) {
+    final String trimmed = value.trim();
+    final bool isHttp = trimmed.startsWith('https://') ||
+        trimmed.startsWith('http://');
+    if (isHttp && trimmed.length < 500) return trimmed;
+    return _defaultSpotlightImageUrl;
+  }
+
+  /// Adds a booking request to the admin moderation queue.
+  ///
+  /// The spotlight goes live only after the owner confirms payment in the
+  /// admin website. This never writes to the public spotlight nodes, so a
+  /// user cannot claim a spot without paying.
+  Future<void> requestSpotlightBooking({
     required int rank,
     required String projectTitle,
     required String projectCategory,
@@ -505,46 +523,63 @@ class PulseAnalyticsService {
     required String linkUrl,
     required String shoutout,
     required String linkType,
-    required String mpesaRef,
+    required String contact,
   }) async {
+    String clamp(String value, int max) {
+      final trimmed = value.trim();
+      return trimmed.length > max ? trimmed.substring(0, max) : trimmed;
+    }
+
     final id = await getDeviceId();
     final prefs = await SharedPreferences.getInstance();
-    final handle = prefs.getString('pulse_handle') ?? 'Squad Member';
-    final country = prefs.getString('pulse_country') ?? 'KE';
+    final rawHandle = prefs.getString('pulse_handle') ?? 'Squad Member';
+    final rawCountry = prefs.getString('pulse_country') ?? 'KE';
     final int now = DateTime.now().millisecondsSinceEpoch;
-    final int expiresAt = now + (24 * 60 * 60 * 1000);
-    final int priceKes = (rank == 1) ? 100 : 50;
+    final int safeRank = rank < 1 ? 1 : (rank > 3 ? 3 : rank);
+    final int priceKes = (safeRank == 1) ? 100 : 50;
 
-    final spotlightData = <String, dynamic>{
-      'rank': rank,
+    // Safety net: RTDB must only hold a short https image URL. Base64 data
+    // URLs and other oversized values are replaced with the default artwork.
+    final String safeImageUrl = _safeSpotlightImageUrl(imageUrl);
+
+    // The database rules cap each field. Clamp here so a long title or pitch
+    // never blocks the booking from reaching the admin queue.
+    const List<String> allowedCategories = [
+      'Music',
+      'Game',
+      'App',
+      'Project',
+      'Shop',
+      'Social',
+    ];
+    final String safeCategory = allowedCategories.contains(projectCategory)
+        ? projectCategory
+        : 'Music';
+    final String safeTitle = clamp(projectTitle, 80);
+    final String safeLink = linkUrl.trim().length > 300
+        ? ''
+        : linkUrl.trim();
+    final String safeHandle = clamp(rawHandle, 64);
+    final String safeCountry = clamp(rawCountry, 40);
+
+    await _db.child('pending_spotlights').push().set({
+      'rank': safeRank,
       'priceKes': priceKes,
-      'projectTitle': projectTitle,
-      'projectCategory': projectCategory,
-      'imageUrl': imageUrl,
-      'projectImageUrl': imageUrl,
-      'externalLink': linkUrl,
-      'projectLinkUrl': linkUrl,
-      'projectLinkType': linkType,
-      'shoutout': shoutout,
-      'winnerHandle': handle,
-      'country': country,
+      'projectTitle': safeTitle.isEmpty ? 'Untitled' : safeTitle,
+      'projectCategory': safeCategory,
+      'imageUrl': safeImageUrl,
+      'projectLinkUrl': safeLink,
+      'projectLinkType': clamp(linkType, 20).isEmpty
+          ? 'web'
+          : clamp(linkType, 20),
+      'shoutout': clamp(shoutout, 160),
+      'winnerHandle': safeHandle.isEmpty ? 'Squad Member' : safeHandle,
+      'country': safeCountry.isEmpty ? 'KE' : safeCountry,
       'buyerUid': id,
-      'mpesaRef': mpesaRef,
+      'contact': clamp(contact, 120),
+      'status': 'pending',
+      'claimed': false,
       'createdAt': now,
-      'expiresAt': expiresAt,
-      'claimed': true,
-      'optedOut': false,
-    };
-
-    await _db.child('featured_spotlights').child('rank_$rank').set(spotlightData);
-    await _db.child('spotlight_history').push().set(spotlightData);
-    await _db.child('featured_wallpaper').set(spotlightData);
-
-    await _db.child('global_events').push().set({
-      'type': 'new_promotion',
-      'title': '🔥 New Spotlight Feature: $projectTitle',
-      'body': '$handle featured $projectTitle in Spotlight #$rank!',
-      'timestamp': ServerValue.timestamp,
     });
   }
 

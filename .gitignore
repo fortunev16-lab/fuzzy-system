@@ -55,4 +55,5 @@ android/key.properties
 node_modules/
 temp_ocr/
 explore.png
+.tmpdev/
 

@@ -29,6 +29,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _shoutoutController = TextEditingController();
   final TextEditingController _linkController = TextEditingController();
+  final TextEditingController _contactController = TextEditingController();
 
   String _selectedCategory = 'Music';
   final String _selectedLinkType = 'web';
@@ -88,6 +89,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     _titleController.dispose();
     _shoutoutController.dispose();
     _linkController.dispose();
+    _contactController.dispose();
     super.dispose();
   }
 
@@ -118,7 +120,10 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     }
   }
 
-  Future<String> _uploadToCloudinaryOrBase64(XFile file) async {
+  /// Uploads the picked image to Cloudinary and returns its https URL.
+  /// Returns null if the upload fails or times out. Raw image bytes are
+  /// never written to Firebase.
+  Future<String?> _uploadToCloudinary(XFile file) async {
     try {
       final Uri uri =
           Uri.parse('https://api.cloudinary.com/v1_1/dmqceqtbw/image/upload');
@@ -127,23 +132,22 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         ..files.add(await http.MultipartFile.fromPath('file', file.path));
 
       final streamedResponse =
-          await request.send().timeout(const Duration(seconds: 3));
-      if (streamedResponse.statusCode == 200) {
-        final respStr = await streamedResponse.stream.bytesToString();
-        final Map<String, dynamic> data = json.decode(respStr);
-        final String? url = data['secure_url'] as String?;
-        if (url != null && url.isNotEmpty) {
-          return url;
-        }
-      }
-    } catch (_) {}
+          await request.send().timeout(const Duration(seconds: 15));
+      if (streamedResponse.statusCode != 200) return null;
 
-    try {
-      final bytes = await file.readAsBytes();
-      final base64String = base64Encode(bytes);
-      return 'data:image/jpeg;base64,$base64String';
+      final respStr = await streamedResponse.stream
+          .bytesToString()
+          .timeout(const Duration(seconds: 10));
+      final Map<String, dynamic> data = json.decode(respStr);
+      final String? url = data['secure_url'] as String?;
+      if (url != null &&
+          url.startsWith('https://') &&
+          url.length < 500) {
+        return url;
+      }
+      return null;
     } catch (_) {
-      return 'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png';
+      return null;
     }
   }
 
@@ -155,6 +159,17 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     if (_occupiedRanks.contains(_selectedRank)) {
       setState(() => _errorMessage =
           "Spot #$_selectedRank is currently occupied. Please choose an open spot!");
+      return;
+    }
+    final String contact = _contactController.text.trim();
+    if (contact.isEmpty) {
+      setState(() => _errorMessage =
+          "Please add an email or phone so we can reach you about payment!");
+      return;
+    }
+    if (contact.length > 120) {
+      setState(() => _errorMessage =
+          "Contact is too long. Keep it under 120 characters.");
       return;
     }
 
@@ -214,7 +229,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                 ),
               ),
               child: const Text(
-                "If payment is not sent within 1 hour, your posting will be manually removed and the spot will become available again.",
+                "Your spot goes live only after we confirm payment. If payment is not sent within 1 hour, your request will be removed and the spot will stay open.",
                 style: TextStyle(
                   color: AppColors.amberSoft,
                   fontSize: 12,
@@ -278,7 +293,30 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       String uploadedUrl =
           'https://res.cloudinary.com/dmqceqtbw/image/upload/v1783013476/back_t3tv9n.png';
       if (_selectedImage != null) {
-        uploadedUrl = await _uploadToCloudinaryOrBase64(_selectedImage!);
+        final String? cloudUrl = await _uploadToCloudinary(_selectedImage!);
+        if (!mounted) return;
+        if (cloudUrl == null) {
+          // Never fall back to Base64 in Firebase. Ask the user to retry.
+          setState(() {
+            _isUploading = false;
+            _errorMessage =
+                "Image upload failed. Check your connection and try again. Your spotlight was not posted.";
+          });
+          return;
+        }
+        uploadedUrl = cloudUrl;
+      }
+
+      // Final guard: only save a short https URL to Firebase.
+      if (!uploadedUrl.startsWith('https://') || uploadedUrl.length >= 500) {
+        if (mounted) {
+          setState(() {
+            _isUploading = false;
+            _errorMessage =
+                "Image upload failed. Please try again. Your spotlight was not posted.";
+          });
+        }
+        return;
       }
 
       final String title = _titleController.text.trim();
@@ -303,6 +341,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
             "Category: $_selectedCategory\n"
             "Pitch: ${shoutout.isNotEmpty ? shoutout : 'Featured on My Squad Spotlight'}\n"
             "Link: ${link.isNotEmpty ? link : 'N/A'}\n"
+            "Contact: $contact\n"
             "$emailImageLine\n\n"
             "Please reply with your payment details so I can complete payment within 1 hour. Thanks!",
       );
@@ -328,8 +367,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         );
       }
 
-      // Book spotlight in RTDB
-      await PulseAnalyticsService().bookPaidSpotlight(
+      // Send the booking to the admin moderation queue. It goes live only
+      // after payment is confirmed on the admin website.
+      await PulseAnalyticsService().requestSpotlightBooking(
         rank: _selectedRank,
         projectTitle: title,
         projectCategory: _selectedCategory,
@@ -338,7 +378,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         shoutout:
             shoutout.isNotEmpty ? shoutout : "Featured on My Squad Spotlight",
         linkType: _selectedLinkType,
-        mpesaRef: "EMAIL_BOOKING",
+        contact: contact,
       );
 
       if (mounted) setState(() => _isUploading = false);
@@ -347,7 +387,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         SnackBar(
           duration: const Duration(seconds: 5),
           content: Text(
-            "Spotlight #$_selectedRank posted! Pay $_currentPrice within 1 hr (check our email reply) or it will be removed.",
+            "Spotlight #$_selectedRank request sent! Pay $_currentPrice within 1 hr (check our email reply). Your spot goes live after we confirm payment.",
           ),
         ),
       );
@@ -596,6 +636,22 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                       keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.done,
                       decoration: _inputDecoration("https://spotify.com/..."),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildLabel("CONTACT EMAIL OR PHONE"),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _contactController,
+                      autocorrect: false,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: _inputDecoration(
+                        "e.g. you@email.com or 07xx xxx xxx",
+                      ),
                     ),
                     if (_errorMessage != null) ...[
                       const SizedBox(height: AppSpacing.sm),

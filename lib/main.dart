@@ -30,6 +30,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerAppFontLicenses();
 
+  // Draw edge to edge. Native code in MainActivity hides the phone's bottom
+  // navigation bar and re-hides it after any reveal. The status bar stays.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemOverlayStyle);
 
@@ -103,16 +105,50 @@ class _InitializerState extends State<Initializer> {
   @override
   Widget build(BuildContext context) {
     final bool ready = context.select<SyncProvider, bool>((p) => p.isReady);
-    if (!_splashDone || (!ready && !_forceReady)) {
-      return MySquadSplash(
-        onComplete: () {
-          // Keep the fallback timer alive. If the sync provider stalls (for
-          // example offline), the app still opens once the timer fires.
-          if (mounted) setState(() => _splashDone = true);
-        },
-      );
-    }
-    return const MainContainer();
+    final bool reduce = AppMotion.reduceMotion(context);
+    final Widget child = (!_splashDone || (!ready && !_forceReady))
+        ? MySquadSplash(
+            key: const ValueKey('squad-splash'),
+            onComplete: () {
+              // Keep the fallback timer alive. If the sync provider stalls
+              // (for example offline), the app still opens once the timer
+              // fires.
+              if (mounted) setState(() => _splashDone = true);
+            },
+          )
+        : const MainContainer(key: ValueKey('squad-main'));
+    // Handoff from the splash into the Hub: the splash fades away first, then
+    // the Hub settles in from a slight scale. No long double exposure.
+    return AnimatedSwitcher(
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 560),
+      transitionBuilder: (child, animation) {
+        if (child.key == const ValueKey('squad-main')) {
+          final Animation<double> enter = CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0.32, 1.0, curve: Curves.easeOutCubic),
+          );
+          return FadeTransition(
+            opacity: enter,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(enter),
+              child: child,
+            ),
+          );
+        }
+        final Animation<double> leave = CurvedAnimation(
+          parent: animation,
+          curve: const Interval(0.40, 1.0, curve: Curves.easeInCubic),
+        );
+        return FadeTransition(
+          opacity: leave,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 1.0, end: 0.97).animate(leave),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
   }
 }
 
@@ -125,6 +161,7 @@ class MainContainer extends StatefulWidget {
 class MainContainerState extends State<MainContainer>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  int _tabDirection = 1;
   final PageController _pageController = PageController();
   late final AnimationController _tabController;
   late final Animation<double> _tabCurve;
@@ -134,12 +171,12 @@ class MainContainerState extends State<MainContainer>
     super.initState();
     _tabController = AnimationController(
       vsync: this,
-      duration: AppMotion.tab,
+      duration: AppMotion.page,
       value: 1.0,
     );
     _tabCurve = CurvedAnimation(
       parent: _tabController,
-      curve: AppMotion.emphasizedDecelerate,
+      curve: AppMotion.easeOut,
     );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -199,9 +236,12 @@ class MainContainerState extends State<MainContainer>
     AppChrome.resetExploreDock();
     if (index == _currentIndex) return;
     final bool reduce = AppMotion.reduceMotion(context);
+    // Direction decides which side the new page arrives from.
+    _tabDirection = index > _currentIndex ? 1 : -1;
     setState(() => _currentIndex = index);
     // Jump straight to the target tab (no long multi-page slide) and let the
-    // page settle in with a short fade and lift. Swiping still uses PageView.
+    // page enter with a directional slide, fade and subtle scale. Swiping
+    // still uses the PageView gesture.
     _pageController.jumpToPage(index);
     if (!reduce) _tabController.forward(from: 0);
   }
@@ -227,6 +267,7 @@ class MainContainerState extends State<MainContainer>
               onPageChanged: (index) {
                 if (index != 1) AppChrome.resetExploreDock();
                 if (index != _currentIndex) {
+                  _tabDirection = index > _currentIndex ? 1 : -1;
                   setState(() => _currentIndex = index);
                 }
               },
@@ -240,12 +281,18 @@ class MainContainerState extends State<MainContainer>
             builder: (context, child) {
               // Keep the wrapper tree stable so the PageView state (and its
               // current page) is never rebuilt while the transition ends.
+              // New page slides in from the travel direction, fades in and
+              // settles from 0.97 to 1.0 scale.
               final double t = _tabCurve.value;
+              final double dx = (1 - t) * 28 * _tabDirection;
               return Opacity(
-                opacity: 0.4 + 0.6 * t,
+                opacity: 0.35 + 0.65 * t,
                 child: Transform.translate(
-                  offset: Offset(0, (1 - t) * 12),
-                  child: child,
+                  offset: Offset(dx, 0),
+                  child: Transform.scale(
+                    scale: 0.97 + 0.03 * t,
+                    child: child,
+                  ),
                 ),
               );
             },
