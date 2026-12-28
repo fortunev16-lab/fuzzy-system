@@ -2,16 +2,17 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/explore_promo.dart';
 import '../services/explore_engagement_service.dart';
+import '../services/explore_interest_service.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_chrome.dart';
 import '../theme/app_theme.dart';
 import '../utils/url_utils.dart';
-import '../widgets/champion_spotlight_dialog.dart';
 import '../widgets/explore_cards.dart';
 import '../widgets/explore_detail_route.dart';
 import '../widgets/explore_morph.dart';
@@ -32,16 +33,47 @@ class _SpotlightSlot {
   });
 }
 
+/// One category group on the Explore page: top-rated picks (up to 3) get the
+/// same carousel as Featured Spotlight, every other listing goes in a grid.
+class _ExploreCluster {
+  final String key;
+  final String label;
+  final String chipLabel;
+  final int order;
+  final List<_TopPick> topPicks;
+  final List<ExplorePromo> rest;
+
+  const _ExploreCluster({
+    required this.key,
+    required this.label,
+    required this.chipLabel,
+    required this.order,
+    required this.topPicks,
+    required this.rest,
+  });
+}
+
+/// A top-rated listing and its average rating, ready for the cluster carousel.
+class _TopPick {
+  final ExplorePromo promo;
+  final double rating;
+
+  const _TopPick(this.promo, this.rating);
+}
+
 /// Explore: a premium discovery destination.
 ///
-/// Layout: a clean header with an on-demand search field, Browse by Category
-/// tiles with live counts, a Featured Spotlight carousel reserved for the 3
-/// paid spotlight slots, a Trending Now rail ranked by ratings, and a
-/// New & Noteworthy grid that skips promos already shown above.
+/// Layout: a clean header with an on-demand search field, category chips
+/// with live counts, the Featured Spotlight carousel reserved for the 3 paid
+/// spotlight slots, then one cluster per category. Each cluster shows its
+/// listings in a grid and its top-rated picks (up to 3) in a carousel that
+/// matches Featured Spotlight. Right under Featured Spotlight, the first
+/// cluster shows its grid before its carousel, so two carousels never sit
+/// next to each other. Clusters open in the order of the user's interest on
+/// this device.
 ///
 /// When a category is active or a search is running, the page switches to a
-/// focused results view: hero, trending and category rails step aside, so the
-/// screen stays calm and every promo appears only once.
+/// focused results view: one calm grid. Every promo still appears only once.
 class DiscoveryPage extends StatefulWidget {
   const DiscoveryPage({super.key});
 
@@ -54,18 +86,33 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   late final PageController _heroPageController;
+  final Stream<Map<String, double>> _ratingsStream =
+      ExploreEngagementService.instance.allRatingsStream();
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _categoryScrollController = ScrollController();
   final ValueNotifier<double> _pageValue = ValueNotifier<double>(0.0);
+  final Map<String, PageController> _clusterControllers =
+      <String, PageController>{};
+  final Map<String, ValueNotifier<double>> _clusterPageValues =
+      <String, ValueNotifier<double>>{};
   final Map<String, GlobalKey> _imageKeys = <String, GlobalKey>{};
   final Map<String, GlobalKey> _titleKeys = <String, GlobalKey>{};
+  final Map<String, GlobalKey> _categoryKeys = <String, GlobalKey>{};
   final GlobalKey _browseKey = GlobalKey();
   String _selectedCategory = 'All';
+  String _lastQuery = '';
   bool _searchOpen = false;
   bool _detailOpen = false;
 
+  // Parsed data keyed by the last raw stream value, so repeated builds from
+  // filter or search changes do not re-sort or re-encode the same data.
+  dynamic _lastPromoRaw;
+  List<Map<String, dynamic>>? _lastParsedPromos;
+  dynamic _lastSpotRaw;
+  List<_SpotlightSlot>? _lastParsedSlots;
+
   static List<Map<String, dynamic>>? _cachedItems;
   static dynamic _cachedSpotlightRaw;
-  static Map<String, double> _cachedRatings = <String, double>{};
   static String? _lastSavedPromosJson;
   static String? _lastSavedSpotlightsJson;
   static bool _hasLoadedOnce = false;
@@ -114,9 +161,26 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
+    _searchFocus.addListener(_onSearchFocusChanged);
     _heroPageController = PageController(viewportFraction: 0.92);
     _heroPageController.addListener(_onPageScroll);
+    AppChrome.tabReselectTick.addListener(_onTabReselect);
     _loadFromPrefs();
+  }
+
+  void _onTabReselect() {
+    if (AppChrome.lastReselectedTab != 1) return;
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration:
+          AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
+      curve: AppMotion.easeOut,
+    );
+  }
+
+  void _onSearchFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onPageScroll() {
@@ -129,6 +193,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   Future<void> _loadFromPrefs() async {
     try {
+      await ExploreInterestService.instance.load();
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final String? rawJson = prefs.getString(_promosCacheKey);
       List<Map<String, dynamic>>? cachedItems;
@@ -151,9 +216,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         } catch (_) {}
       }
 
-      final Map<String, double> cachedRatings =
-          await ExploreEngagementService.instance.cachedRatingsMap();
-
       if (!mounted) return;
       setState(() {
         if (!_hasLoadedOnce && cachedItems != null && cachedItems.isNotEmpty) {
@@ -161,9 +223,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         }
         if (spotRaw != null) {
           _cachedSpotlightRaw = spotRaw;
-        }
-        if (cachedRatings.isNotEmpty) {
-          _cachedRatings = cachedRatings;
         }
       });
     } catch (_) {}
@@ -207,6 +266,14 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   }
 
   void _openSearch() {
+    // Bring back the last query when search is opened again.
+    if (_searchController.text.isEmpty && _lastQuery.isNotEmpty) {
+      _searchController.text = _lastQuery;
+      _searchController.selection = TextSelection.collapsed(
+        offset: _searchController.text.length,
+      );
+      _lastQuery = '';
+    }
     setState(() => _searchOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _searchFocus.requestFocus();
@@ -214,6 +281,9 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   }
 
   void _closeSearch() {
+    // Keep the last query so reopening search restores it.
+    final String current = _searchController.text.trim();
+    if (current.isNotEmpty) _lastQuery = current;
     _searchController.clear();
     _searchFocus.unfocus();
     if (_searchOpen && mounted) {
@@ -234,15 +304,65 @@ class _DiscoveryPageState extends State<DiscoveryPage>
       _heroPageController.jumpToPage(0);
     }
     _pageValue.value = 0;
+    // Bring the chip row back to "For You" so the active chip is visible.
+    if (_categoryScrollController.hasClients) {
+      _categoryScrollController.animateTo(
+        0,
+        duration:
+            AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
+        curve: AppMotion.easeOut,
+      );
+    }
+    // Back to the top so the For You page opens on its first cluster.
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.animateTo(
+        0,
+        duration:
+            AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
+        curve: AppMotion.easeOut,
+      );
+    }
   }
 
   void _selectCategory(String label) {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (label.toLowerCase().trim() != 'all') {
+      ExploreInterestService.instance.boost(label, amount: 0.5);
+    }
     setState(() => _selectedCategory = label);
     if (_heroPageController.hasClients) {
       _heroPageController.jumpToPage(0);
     }
     _pageValue.value = 0;
+    // A "See all" tap deep in the page brings the results header into view.
+    if (label.toLowerCase().trim() != 'all' &&
+        _scrollController.hasClients &&
+        _scrollController.offset > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final BuildContext? ctx = _browseKey.currentContext;
+        if (ctx == null || !mounted) return;
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.0,
+          duration: AppMotion.reduceMotion(context)
+              ? Duration.zero
+              : AppMotion.medium,
+          curve: AppMotion.easeOut,
+        );
+      });
+    }
+    // Bring the chosen category chip fully into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? ctx = _categoryKeys[label]?.currentContext;
+      if (ctx == null || !mounted) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration:
+            AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
+        curve: AppMotion.easeOut,
+      );
+    });
   }
 
   GlobalKey _keyFor(String id, Map<String, GlobalKey> store) {
@@ -253,44 +373,45 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     if (_detailOpen || !mounted) return;
     _detailOpen = true;
     FocusManager.instance.primaryFocus?.unfocus();
+    ExploreInterestService.instance.boost(source.promo.category);
     try {
       await showExploreDetailMorph(context, source);
     } finally {
       _detailOpen = false;
+      if (mounted) setState(() {});
     }
   }
 
   void _contactPromotions() {
-    launchSquadURL(createMailtoUri(
-      recipient: ExplorePromoContactCard.contactEmail,
-      subject: 'My Squad Promotions',
-      body: 'Hi My Squad team,\n\nI want to promote this on Explore:\n\n'
-          'Title:\nCategory:\nLink:\nDetails:\n',
-    ).toString());
-  }
-
-  void _scrollToBrowse() {
-    final BuildContext? ctx = _browseKey.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      alignment: 0.02,
-      duration:
-          AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
-      curve: AppMotion.easeOut,
+    launchSquadURL(
+      createMailtoUri(
+        recipient: ExplorePromoContactCard.contactEmail,
+        subject: 'My Squad Promotions',
+        body: 'Hi My Squad team,\n\nI want to promote this on Explore:\n\n'
+            'Title:\nCategory:\nLink:\nDetails:\n',
+      ).toString(),
     );
   }
 
   @override
   void dispose() {
+    AppChrome.tabReselectTick.removeListener(_onTabReselect);
     AppChrome.resetExploreDock();
     _heroPageController.removeListener(_onPageScroll);
     _heroPageController.dispose();
     _scrollController.dispose();
+    _categoryScrollController.dispose();
     _searchController.removeListener(_onSearchChanged);
+    _searchFocus.removeListener(_onSearchFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     _pageValue.dispose();
+    for (final PageController controller in _clusterControllers.values) {
+      controller.dispose();
+    }
+    for (final ValueNotifier<double> value in _clusterPageValues.values) {
+      value.dispose();
+    }
     super.dispose();
   }
 
@@ -312,8 +433,9 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           if (isCategoryFolder) {
             valMap.forEach((subKey, subVal) {
               if (subVal is Map) {
-                final Map<String, dynamic> subMap =
-                    Map<String, dynamic>.from(subVal);
+                final Map<String, dynamic> subMap = Map<String, dynamic>.from(
+                  subVal,
+                );
                 subMap['id'] ??= subKey;
                 subMap['category'] ??= key;
                 items.add(subMap);
@@ -486,30 +608,13 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     return title.contains(q) || desc.contains(q) || cat.contains(q);
   }
 
-  double _lastScrollPixels = 0;
-
+  // The dock stays steady while you scroll: it never hides on scroll.
+  // Scrolling only closes the keyboard.
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
       FocusManager.instance.primaryFocus?.unfocus();
-      _lastScrollPixels = notification.metrics.pixels;
-    }
-    if (notification is ScrollUpdateNotification) {
-      final double pixels = notification.metrics.pixels;
-      final double delta = pixels - _lastScrollPixels;
-      _lastScrollPixels = pixels;
-      if (pixels <= 8) {
-        AppChrome.setExploreDockCollapsed(false);
-      } else if (delta > 1.5 && pixels > 48) {
-        AppChrome.setExploreDockCollapsed(true);
-      } else if (delta < -1.5) {
-        AppChrome.setExploreDockCollapsed(false);
-      }
-    }
-    if (notification is ScrollEndNotification &&
-        notification.metrics.pixels <= 8) {
-      AppChrome.setExploreDockCollapsed(false);
     }
     return false;
   }
@@ -530,178 +635,139 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         return StreamBuilder<DatabaseEvent>(
           stream: PulseAnalyticsService().getTop3SpotlightsStream(),
           builder: (context, spotSnapshot) {
+            List<Map<String, dynamic>> items = [];
+
+            final dynamic promoRaw = promoSnapshot.hasData
+                ? promoSnapshot.data!.snapshot.value
+                : null;
+            if (promoRaw != null) {
+              if (!identical(promoRaw, _lastPromoRaw)) {
+                _lastPromoRaw = promoRaw;
+                _lastParsedPromos = _parsePromotions(promoRaw);
+                final List<Map<String, dynamic>> parsed =
+                    _lastParsedPromos ?? const <Map<String, dynamic>>[];
+                if (parsed.isNotEmpty) {
+                  _cachedItems = List.from(parsed);
+                  _hasLoadedOnce = true;
+                  _cachePromos(_cachedItems!);
+                }
+              }
+              items = List.from(_lastParsedPromos ?? const []);
+            }
+
+            if (items.isEmpty &&
+                _cachedItems != null &&
+                _cachedItems!.isNotEmpty) {
+              items = List.from(_cachedItems!);
+            }
+
+            if (items.isEmpty) {
+              items = List.from(_defaultPromotions);
+            }
+
+            final List<Map<String, dynamic>> categories = _getDynamicCategories(
+              items,
+            );
+
+            final String query = _searchController.text.trim();
+            final bool searching = query.isNotEmpty;
+            final bool categoryActive =
+                _selectedCategory.toLowerCase() != 'all';
+            final bool focusedMode = searching || categoryActive;
+
+            final List<Map<String, dynamic>> filtered = items.where((item) {
+              final dynamic active = item['active'] ?? true;
+              if (active == false) return false;
+              final String cat = item['category'] as String? ?? 'all';
+              // Search covers all categories; browsing uses the tile.
+              if (!searching && !_matchesCategory(cat, _selectedCategory)) {
+                return false;
+              }
+              if (!_matchesSearch(item, query)) return false;
+              return true;
+            }).toList();
+
+            final bool noMatches = filtered.isEmpty;
+
+            // Booked Spotlight slots only. Empty paid slots are never
+            // shown in Explore.
+            final dynamic liveSpotRaw = spotSnapshot.data?.snapshot.value;
+            final dynamic spotSource = liveSpotRaw ?? _cachedSpotlightRaw;
+            if (_lastParsedSlots == null ||
+                !identical(spotSource, _lastSpotRaw)) {
+              _lastSpotRaw = spotSource;
+              _lastParsedSlots = _parseSpotlightSlots(spotSource);
+              if (liveSpotRaw != null) {
+                _cacheSpotlightRaw(liveSpotRaw);
+              }
+            }
+            final List<_SpotlightSlot> bookedSlots =
+                (_lastParsedSlots ?? const <_SpotlightSlot>[])
+                    .where((_SpotlightSlot slot) => !slot.isUnbooked)
+                    .toList();
+
+            // One grid for every listing. Focused views (search or a
+            // category) use the same grid.
+            final List<ExplorePromo> gridPromos =
+                filtered.map(ExplorePromo.fromMap).toList();
+
+            // Category tiles with live counts from active items.
+            final List<Map<String, dynamic>> categoryTiles = categories.map((
+              c,
+            ) {
+              final String rawLabel = c['label'] as String;
+              final bool isAll = rawLabel.toLowerCase() == 'all';
+              final int count = items.where((item) {
+                final dynamic active = item['active'] ?? true;
+                if (active == false) return false;
+                final String cat = item['category'] as String? ?? '';
+                return isAll || _matchesCategory(cat, rawLabel);
+              }).length;
+              return <String, dynamic>{
+                'label': isAll ? 'For You' : rawLabel,
+                'rawLabel': rawLabel,
+                'icon': c['icon'],
+                'count': count,
+              };
+            }).toList();
+
+            final double contentWidth =
+                math.min(screen.width, 840.0) - (gutter * 2);
+            final double bannerHeight = isLandscape
+                ? 184.0
+                : (contentWidth * 0.58).clamp(196.0, 256.0).toDouble();
+            final double categoryHeight = ExploreCategoryCard.heightFor(
+              context,
+            );
+            const double railGap = 12;
+
+            final int gridColumns = contentWidth >= 620 ? 3 : 2;
+            final double gridTileWidth =
+                (contentWidth - railGap * (gridColumns - 1)) / gridColumns;
+            final double gridTileHeight =
+                gridTileWidth / ExploreGridCard.imageAspect +
+                    ExploreGridCard.textBlockFor(context);
+            final double gridAspect = gridTileWidth / gridTileHeight;
+
+            final String resultTitle =
+                searching ? 'Search results' : '$_selectedCategory listings';
+            final String resultTrailing =
+                searching ? '${gridPromos.length} found' : 'Show all';
+            final VoidCallback? resultTrailingTap =
+                searching ? null : _resetFilters;
+
             return StreamBuilder<Map<String, double>>(
-              stream: ExploreEngagementService.instance.allRatingsStream(),
-              builder: (context, ratingsSnapshot) {
-                if (ratingsSnapshot.hasData &&
-                    ratingsSnapshot.data!.isNotEmpty) {
-                  _cachedRatings =
-                      Map<String, double>.from(ratingsSnapshot.data!);
-                }
-                final Map<String, double> ratingsMap =
-                    (ratingsSnapshot.hasData &&
-                            ratingsSnapshot.data!.isNotEmpty)
-                        ? ratingsSnapshot.data!
-                        : _cachedRatings;
-
-                List<Map<String, dynamic>> items = [];
-
-                if (promoSnapshot.hasData &&
-                    promoSnapshot.data!.snapshot.value != null) {
-                  items = _parsePromotions(promoSnapshot.data!.snapshot.value);
-                  if (items.isNotEmpty) {
-                    _cachedItems = List.from(items);
-                    _hasLoadedOnce = true;
-                    _cachePromos(_cachedItems!);
-                  }
-                }
-
-                if (items.isEmpty &&
-                    _cachedItems != null &&
-                    _cachedItems!.isNotEmpty) {
-                  items = List.from(_cachedItems!);
-                }
-
-                if (items.isEmpty) {
-                  items = List.from(_defaultPromotions);
-                }
-
-                final List<Map<String, dynamic>> categories =
-                    _getDynamicCategories(items);
-
-                final String query = _searchController.text.trim();
-                final bool searching = query.isNotEmpty;
-                final bool categoryActive =
-                    _selectedCategory.toLowerCase() != 'all';
-                final bool focusedMode = searching || categoryActive;
-
-                final List<Map<String, dynamic>> filtered = items.where((item) {
-                  final dynamic active = item['active'] ?? true;
-                  if (active == false) return false;
-                  final String cat = item['category'] as String? ?? 'all';
-                  // Search covers all categories; browsing uses the tile.
-                  if (!searching &&
-                      !_matchesCategory(cat, _selectedCategory)) {
-                    return false;
-                  }
-                  if (!_matchesSearch(item, query)) return false;
-                  return true;
-                }).toList();
-
-                final bool noMatches = filtered.isEmpty;
-
-                // 3 Paid Spotlight slots for the top banner carousel.
-                final dynamic liveSpotRaw = spotSnapshot.data?.snapshot.value;
-                if (liveSpotRaw != null) {
-                  _cacheSpotlightRaw(liveSpotRaw);
-                }
-                final List<_SpotlightSlot> spotlightSlots =
-                    _parseSpotlightSlots(liveSpotRaw ?? _cachedSpotlightRaw);
-
-                final List<ExplorePromo> allFilteredPromos =
-                    filtered.map(ExplorePromo.fromMap).toList();
-
-                // Default view: Trending Now ranked by rating, and the grid
-                // skips promos already shown in Trending. Focused view:
-                // only the matching results in one grid.
-                List<ExplorePromo> trendingPromos = [];
-                List<ExplorePromo> gridPromos = [];
-                if (focusedMode) {
-                  gridPromos = allFilteredPromos;
-                } else {
-                  final List<Map<String, dynamic>> ratedItems =
-                      filtered.where((item) {
-                    final String id = item['id']?.toString() ??
-                        item['title']?.toString() ??
-                        '';
-                    return (ratingsMap[id] ?? 0.0) > 0.0;
-                  }).toList();
-
-                  ratedItems.sort((a, b) {
-                    final String idA = a['id']?.toString() ??
-                        a['title']?.toString() ??
-                        '';
-                    final String idB = b['id']?.toString() ??
-                        b['title']?.toString() ??
-                        '';
-                    final double rA = ratingsMap[idA] ?? 0.0;
-                    final double rB = ratingsMap[idB] ?? 0.0;
-                    return rB.compareTo(rA);
-                  });
-
-                  final List<Map<String, dynamic>> source =
-                      ratedItems.isNotEmpty ? ratedItems : filtered;
-                  final int maxTrending =
-                      math.min(8, math.max(0, allFilteredPromos.length - 3));
-                  final int trendingCount =
-                      math.min(source.length, maxTrending);
-                  trendingPromos = source
-                      .take(trendingCount)
-                      .map(ExplorePromo.fromMap)
-                      .toList();
-                  final Set<String> shownIds =
-                      trendingPromos.map((p) => p.id).toSet();
-                  gridPromos = allFilteredPromos
-                      .where((p) => !shownIds.contains(p.id))
-                      .toList();
-                }
-
-                // Category tiles with live counts from active items.
-                final List<Map<String, dynamic>> categoryTiles =
-                    categories.map((c) {
-                  final String rawLabel = c['label'] as String;
-                  final bool isAll = rawLabel.toLowerCase() == 'all';
-                  final int count = items.where((item) {
-                    final dynamic active = item['active'] ?? true;
-                    if (active == false) return false;
-                    final String cat = item['category'] as String? ?? '';
-                    return isAll || _matchesCategory(cat, rawLabel);
-                  }).length;
-                  return <String, dynamic>{
-                    'label': isAll ? 'For You' : rawLabel,
-                    'rawLabel': rawLabel,
-                    'icon': c['icon'],
-                    'count': count,
-                  };
-                }).toList();
-
-                final double contentWidth =
-                    math.min(screen.width, 840.0) - (gutter * 2);
-                final double bannerHeight = isLandscape
-                    ? 184.0
-                    : (contentWidth * 0.58).clamp(196.0, 256.0).toDouble();
-                final double trendingWidth = compact ? 128.0 : 144.0;
-                final double trendingHeight =
-                    ExploreTrendingCard.heightFor(context, trendingWidth);
-                final double categoryHeight =
-                    ExploreCategoryCard.heightFor(context);
-                const double railGap = 12;
-
-                final int gridColumns = contentWidth >= 620 ? 3 : 2;
-                final double gridTileWidth =
-                    (contentWidth - railGap * (gridColumns - 1)) / gridColumns;
-                final double gridTileHeight =
-                    gridTileWidth / ExploreGridCard.imageAspect +
-                        ExploreGridCard.textBlockFor(context);
-                final double gridAspect = gridTileWidth / gridTileHeight;
-
-                final String resultTitle;
-                final String resultTrailing;
-                final VoidCallback? resultTrailingTap;
-                if (searching) {
-                  resultTitle = 'Search results';
-                  resultTrailing = '${gridPromos.length} found';
-                  resultTrailingTap = null;
-                } else if (categoryActive) {
-                  resultTitle = '$_selectedCategory spotlights';
-                  resultTrailing = 'Show all';
-                  resultTrailingTap = _resetFilters;
-                } else {
-                  resultTitle = 'New & Noteworthy';
-                  resultTrailing = '${gridPromos.length} spotlights';
-                  resultTrailingTap = null;
-                }
-
+              stream: _ratingsStream,
+              builder: (context, ratingSnapshot) {
+                final Map<String, double> ratings =
+                    ratingSnapshot.data ?? const <String, double>{};
+                final List<_ExploreCluster> clusters = focusedMode
+                    ? const <_ExploreCluster>[]
+                    : _buildClusters(
+                        items: filtered,
+                        categoryTiles: categoryTiles,
+                        ratings: ratings,
+                      );
                 return SafeArea(
                   bottom: false,
                   child: NotificationListener<ScrollNotification>(
@@ -726,7 +792,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                   child: Padding(
                                     padding: EdgeInsets.fromLTRB(
                                       gutter,
-                                      AppSpacing.xs,
+                                      12,
                                       gutter,
                                       AppSpacing.xs,
                                     ),
@@ -736,15 +802,16 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                       children: [
                                         _buildHeader(),
                                         AnimatedSize(
-                                          duration: AppMotion.reduceMotion(
-                                                  context)
-                                              ? Duration.zero
-                                              : AppMotion.medium,
+                                          duration:
+                                              AppMotion.reduceMotion(context)
+                                                  ? Duration.zero
+                                                  : AppMotion.medium,
                                           curve: AppMotion.easeOut,
                                           alignment: Alignment.topCenter,
                                           child: _searchOpen
                                               ? Padding(
-                                                  padding: const EdgeInsets.only(
+                                                  padding:
+                                                      const EdgeInsets.only(
                                                     top: 10,
                                                   ),
                                                   child: _buildSearchBar(),
@@ -755,8 +822,8 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                     ),
                                   ),
                                 ),
-                                // Browse by Category tiles (the single
-                                // category filter, with live counts).
+                                // Compact category chips: the single
+                                // category filter, with live counts.
                                 if (!searching && categoryTiles.isNotEmpty) ...[
                                   SliverToBoxAdapter(
                                     child: Padding(
@@ -767,10 +834,9 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                         0,
                                       ),
                                       child: ExploreSectionHeader(
-                                        title: 'Browse by Category',
-                                        trailing: categoryActive
-                                            ? 'Clear'
-                                            : null,
+                                        title: 'Categories',
+                                        trailing:
+                                            categoryActive ? 'Clear' : null,
                                         onTrailingTap: categoryActive
                                             ? _resetFilters
                                             : null,
@@ -783,53 +849,75 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                         top: AppSpacing.sm,
                                         bottom: 4,
                                       ),
-                                      child: SizedBox(
-                                        height: categoryHeight,
-                                        child: ListView.separated(
-                                          scrollDirection: Axis.horizontal,
-                                          physics:
-                                              const BouncingScrollPhysics(
-                                            parent:
-                                                AlwaysScrollableScrollPhysics(),
+                                      child: ShaderMask(
+                                        blendMode: BlendMode.dstIn,
+                                        shaderCallback: (Rect bounds) {
+                                          return const LinearGradient(
+                                            colors: [
+                                              Colors.transparent,
+                                              Colors.white,
+                                              Colors.white,
+                                              Colors.transparent,
+                                            ],
+                                            stops: [0.0, 0.025, 0.95, 1.0],
+                                          ).createShader(bounds);
+                                        },
+                                        child: SizedBox(
+                                          height: categoryHeight,
+                                          child: ListView.separated(
+                                            controller:
+                                                _categoryScrollController,
+                                            scrollDirection: Axis.horizontal,
+                                            physics:
+                                                const BouncingScrollPhysics(
+                                              parent:
+                                                  AlwaysScrollableScrollPhysics(),
+                                            ),
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: gutter,
+                                            ),
+                                            itemCount: categoryTiles.length,
+                                            separatorBuilder: (_, __) =>
+                                                const SizedBox(width: 8),
+                                            itemBuilder: (context, index) {
+                                              final Map<String, dynamic> tile =
+                                                  categoryTiles[index];
+                                              final String label =
+                                                  tile['label'] as String;
+                                              final String rawLabel =
+                                                  tile['rawLabel'] as String;
+                                              final ExploreCategoryStyle style =
+                                                  ExploreCategoryStyle.of(
+                                                      rawLabel);
+                                              final bool selected =
+                                                  _selectedCategory
+                                                          .toLowerCase() ==
+                                                      rawLabel.toLowerCase();
+                                              return KeyedSubtree(
+                                                key: _categoryKeys.putIfAbsent(
+                                                  rawLabel,
+                                                  () => GlobalKey(),
+                                                ),
+                                                child: ExploreCategoryCard(
+                                                  label: label,
+                                                  icon: style.icon,
+                                                  accent: style.accent,
+                                                  count: tile['count'] as int,
+                                                  selected: selected,
+                                                  onTap: () =>
+                                                      _selectCategory(rawLabel),
+                                                ),
+                                              );
+                                            },
                                           ),
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: gutter,
-                                          ),
-                                          itemCount: categoryTiles.length,
-                                          separatorBuilder: (_, __) =>
-                                              const SizedBox(width: railGap),
-                                          itemBuilder: (context, index) {
-                                            final Map<String, dynamic> tile =
-                                                categoryTiles[index];
-                                            final String label =
-                                                tile['label'] as String;
-                                            final String rawLabel =
-                                                tile['rawLabel'] as String;
-                                            final ExploreCategoryStyle style =
-                                                ExploreCategoryStyle.of(
-                                                    rawLabel);
-                                            final bool selected =
-                                                _selectedCategory
-                                                        .toLowerCase() ==
-                                                    rawLabel.toLowerCase();
-                                            return ExploreCategoryCard(
-                                              label: label,
-                                              icon: style.icon,
-                                              accent: style.accent,
-                                              count: tile['count'] as int,
-                                              selected: selected,
-                                              onTap: () =>
-                                                  _selectCategory(rawLabel),
-                                            );
-                                          },
                                         ),
                                       ),
                                     ),
                                   ),
                                 ],
-                                // Featured Spotlight carousel (only in the
-                                // default, unfiltered view).
-                                if (!focusedMode) ...[
+                                // Featured Spotlight carousel: booked slots
+                                // only, in the default unfiltered view.
+                                if (!focusedMode && bookedSlots.isNotEmpty) ...[
                                   SliverToBoxAdapter(
                                     child: Padding(
                                       padding: EdgeInsets.fromLTRB(
@@ -845,16 +933,14 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                   ),
                                   SliverToBoxAdapter(
                                     child: Padding(
-                                      padding: EdgeInsets.fromLTRB(
-                                        gutter,
-                                        AppSpacing.sm,
-                                        gutter,
-                                        0,
+                                      // Edge to edge: the next card peeks clearly.
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpacing.sm,
                                       ),
                                       child: SizedBox(
                                         height: bannerHeight,
                                         child: _buildSpotlightCarousel(
-                                          spotlightSlots,
+                                          bookedSlots,
                                           dense: isLandscape,
                                         ),
                                       ),
@@ -864,90 +950,56 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                     child: Padding(
                                       padding: const EdgeInsets.only(top: 10),
                                       child: _buildPageDots(
-                                          spotlightSlots.length),
+                                        bookedSlots.length,
+                                        _pageValue,
+                                      ),
                                     ),
                                   ),
                                 ],
-                                // Trending Now horizontal rail.
-                                if (!focusedMode &&
-                                    trendingPromos.isNotEmpty) ...[
+                                // Focused results keep one calm grid. The default
+                                // view groups listings into category clusters,
+                                // each with its own top-rated carousel.
+                                if (focusedMode) ...[
                                   SliverToBoxAdapter(
                                     child: Padding(
+                                      key: _browseKey,
                                       padding: EdgeInsets.fromLTRB(
                                         gutter,
                                         AppSpacing.md,
                                         gutter,
-                                        0,
+                                        AppSpacing.sm,
                                       ),
                                       child: ExploreSectionHeader(
-                                        title: 'Trending Now',
-                                        trailing: 'See all',
-                                        onTrailingTap: _scrollToBrowse,
+                                        title: resultTitle,
+                                        trailing: resultTrailing,
+                                        onTrailingTap: resultTrailingTap,
                                       ),
                                     ),
                                   ),
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: AppSpacing.sm,
-                                        bottom: 4,
-                                      ),
-                                      child: SizedBox(
-                                        height: trendingHeight,
-                                        child: ListView.separated(
-                                          scrollDirection: Axis.horizontal,
-                                          physics:
-                                              const BouncingScrollPhysics(
-                                            parent:
-                                                AlwaysScrollableScrollPhysics(),
-                                          ),
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: gutter,
-                                          ),
-                                          itemCount: trendingPromos.length,
-                                          separatorBuilder: (_, __) =>
-                                              const SizedBox(width: railGap),
-                                          itemBuilder: (context, index) {
-                                            final ExplorePromo promo =
-                                                trendingPromos[index];
-                                            final String base =
-                                                'trending-${promo.id}-$index';
-                                            final double? rating =
-                                                ratingsMap[promo.id];
-                                            return ExploreTrendingCard(
-                                              promo: promo,
-                                              width: trendingWidth,
-                                              rating: rating,
-                                              imageKey:
-                                                  _keyFor(base, _imageKeys),
-                                              titleKey:
-                                                  _keyFor(base, _titleKeys),
-                                              onOpen: _openDetail,
-                                            );
-                                          },
+                                  if (noMatches)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: EdgeInsets.fromLTRB(
+                                          gutter,
+                                          0,
+                                          gutter,
+                                          0,
+                                        ),
+                                        child: _buildNoMatchesBanner(
+                                          searching: searching,
                                         ),
                                       ),
+                                    )
+                                  else
+                                    _buildPromoGrid(
+                                      promos: gridPromos,
+                                      gutter: gutter,
+                                      gridColumns: gridColumns,
+                                      gridAspect: gridAspect,
+                                      railGap: railGap,
+                                      keyPrefix: 'grid',
                                     ),
-                                  ),
-                                ],
-                                // Grid header: default or focused results.
-                                SliverToBoxAdapter(
-                                  child: Padding(
-                                    key: _browseKey,
-                                    padding: EdgeInsets.fromLTRB(
-                                      gutter,
-                                      AppSpacing.md,
-                                      gutter,
-                                      AppSpacing.sm,
-                                    ),
-                                    child: ExploreSectionHeader(
-                                      title: resultTitle,
-                                      trailing: resultTrailing,
-                                      onTrailingTap: resultTrailingTap,
-                                    ),
-                                  ),
-                                ),
-                                if (noMatches)
+                                ] else if (clusters.isEmpty)
                                   SliverToBoxAdapter(
                                     child: Padding(
                                       padding: EdgeInsets.fromLTRB(
@@ -957,44 +1009,22 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                         0,
                                       ),
                                       child: _buildNoMatchesBanner(
-                                        searching: searching,
+                                        searching: false,
                                       ),
                                     ),
                                   )
                                 else
-                                  SliverPadding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      gutter,
-                                      0,
-                                      gutter,
-                                      0,
-                                    ),
-                                    sliver: SliverGrid(
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: gridColumns,
-                                        crossAxisSpacing: railGap,
-                                        mainAxisSpacing: AppSpacing.md,
-                                        childAspectRatio: gridAspect,
-                                      ),
-                                      delegate: SliverChildBuilderDelegate(
-                                        (context, index) {
-                                          final ExplorePromo promo =
-                                              gridPromos[index];
-                                          final String base =
-                                              'grid-${promo.id}-$index';
-                                          return ExploreGridCard(
-                                            promo: promo,
-                                            imageKey: _keyFor(base, _imageKeys),
-                                            titleKey: _keyFor(base, _titleKeys),
-                                            onOpen: _openDetail,
-                                          );
-                                        },
-                                        childCount: gridPromos.length,
-                                      ),
-                                    ),
+                                  ..._buildClusterSlivers(
+                                    clusters: clusters,
+                                    gutter: gutter,
+                                    bannerHeight: bannerHeight,
+                                    dense: isLandscape,
+                                    gridColumns: gridColumns,
+                                    gridAspect: gridAspect,
+                                    railGap: railGap,
+                                    spotlightAbove: bookedSlots.isNotEmpty,
                                   ),
-                                // Free promotions contact card at the bottom.
+                                // Small footer link for free promotions.
                                 SliverToBoxAdapter(
                                   child: Padding(
                                     padding: EdgeInsets.fromLTRB(
@@ -1003,8 +1033,25 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                       gutter,
                                       0,
                                     ),
-                                    child: ExplorePromoContactCard(
-                                      onContact: _contactPromotions,
+                                    child: Center(
+                                      child: TextButton.icon(
+                                        onPressed: _contactPromotions,
+                                        icon: const Icon(
+                                          Icons.mail_outline_rounded,
+                                          size: 15,
+                                        ),
+                                        label: const Text(
+                                          'Promote your project for free',
+                                        ),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor:
+                                              AppColors.textSecondary,
+                                          textStyle: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1031,6 +1078,364 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     );
   }
 
+  List<_ExploreCluster> _buildClusters({
+    required List<Map<String, dynamic>> items,
+    required List<Map<String, dynamic>> categoryTiles,
+    required Map<String, double> ratings,
+  }) {
+    final Map<String, List<Map<String, dynamic>>> grouped =
+        <String, List<Map<String, dynamic>>>{};
+    for (final Map<String, dynamic> item in items) {
+      final String cat = item['category'] as String? ?? '';
+      grouped
+          .putIfAbsent(ExploreInterestService.groupKey(cat), () => [])
+          .add(item);
+    }
+
+    final List<_ExploreCluster> clusters = <_ExploreCluster>[];
+    final Set<String> added = <String>{};
+    int order = 0;
+
+    // Chips give the default cluster order: Music, Gaming, Apps, then the rest.
+    for (final Map<String, dynamic> tile in categoryTiles) {
+      final String rawLabel = tile['rawLabel'] as String;
+      if (rawLabel.toLowerCase().trim() == 'all') continue;
+      final String key = ExploreInterestService.groupKey(rawLabel);
+      if (!added.add(key)) continue;
+      final List<Map<String, dynamic>>? group = grouped[key];
+      if (group == null || group.isEmpty) continue;
+      clusters.add(
+        _makeCluster(
+          key: key,
+          label: ExploreInterestService.groupLabel(key),
+          chipLabel: rawLabel,
+          order: order++,
+          items: group,
+          ratings: ratings,
+        ),
+      );
+    }
+
+    // Any group without a chip (for example an empty category) goes last.
+    for (final MapEntry<String, List<Map<String, dynamic>>> entry
+        in grouped.entries) {
+      if (entry.value.isEmpty || !added.add(entry.key)) continue;
+      clusters.add(
+        _makeCluster(
+          key: entry.key,
+          label: ExploreInterestService.groupLabel(entry.key),
+          chipLabel: '',
+          order: order++,
+          items: entry.value,
+          ratings: ratings,
+        ),
+      );
+    }
+
+    final ExploreInterestService interest = ExploreInterestService.instance;
+    clusters.sort((_ExploreCluster a, _ExploreCluster b) {
+      final int byScore =
+          interest.scoreFor(b.key).compareTo(interest.scoreFor(a.key));
+      if (byScore != 0) return byScore;
+      return a.order.compareTo(b.order);
+    });
+    return clusters;
+  }
+
+  _ExploreCluster _makeCluster({
+    required String key,
+    required String label,
+    required String chipLabel,
+    required int order,
+    required List<Map<String, dynamic>> items,
+    required Map<String, double> ratings,
+  }) {
+    final List<ExplorePromo> promos = items.map(ExplorePromo.fromMap).toList();
+    final List<int> rated = <int>[];
+    for (int i = 0; i < promos.length; i++) {
+      final double avg = ratings[promos[i].id] ?? 0;
+      if (avg > 0) rated.add(i);
+    }
+
+    final List<_TopPick> topPicks = <_TopPick>[];
+    final List<ExplorePromo> rest = <ExplorePromo>[];
+    // The carousel only appears when more listings stay in the grid, so the
+    // page never hides a whole group behind swipes.
+    if (promos.length > 3 && rated.isNotEmpty) {
+      rated.sort((int a, int b) {
+        final int byRating = (ratings[promos[b].id] ?? 0).compareTo(
+          ratings[promos[a].id] ?? 0,
+        );
+        return byRating != 0 ? byRating : a.compareTo(b);
+      });
+      final List<int> pickedList = rated.take(3).toList();
+      final Set<int> picked = pickedList.toSet();
+      for (final int i in pickedList) {
+        topPicks.add(_TopPick(promos[i], ratings[promos[i].id] ?? 0));
+      }
+      for (int i = 0; i < promos.length; i++) {
+        if (!picked.contains(i)) rest.add(promos[i]);
+      }
+    } else {
+      rest.addAll(promos);
+    }
+
+    return _ExploreCluster(
+      key: key,
+      label: label,
+      chipLabel: chipLabel,
+      order: order,
+      topPicks: topPicks,
+      rest: rest,
+    );
+  }
+
+  Widget _buildClusterHeader(
+    _ExploreCluster cluster,
+    ExploreCategoryStyle style,
+  ) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: style.accent.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: style.accent.withValues(alpha: 0.32)),
+          ),
+          child: Icon(style.icon, color: style.accent, size: 16),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            cluster.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleLarge?.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        if (cluster.chipLabel.isNotEmpty) ...[
+          const SizedBox(width: AppSpacing.xs),
+          SquadTextTrailing(
+            label: 'See all',
+            onTap: () => _selectCategory(cluster.chipLabel),
+          ),
+        ],
+      ],
+    );
+  }
+
+  SliverPadding _buildPromoGrid({
+    required List<ExplorePromo> promos,
+    required double gutter,
+    required int gridColumns,
+    required double gridAspect,
+    required double railGap,
+    required String keyPrefix,
+    double topPadding = 0,
+  }) {
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(gutter, topPadding, gutter, 0),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: gridColumns,
+          crossAxisSpacing: railGap,
+          mainAxisSpacing: AppSpacing.md,
+          childAspectRatio: gridAspect,
+        ),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final ExplorePromo promo = promos[index];
+          final String base = '$keyPrefix-${promo.id}-$index';
+          return ExploreGridCard(
+            promo: promo,
+            imageKey: _keyFor(base, _imageKeys),
+            titleKey: _keyFor(base, _titleKeys),
+            onOpen: _openDetail,
+          );
+        }, childCount: promos.length),
+      ),
+    );
+  }
+
+  PageController _clusterController(String key) {
+    return _clusterControllers.putIfAbsent(key, () {
+      final PageController controller = PageController(viewportFraction: 0.92);
+      controller.addListener(() {
+        if (!controller.hasClients) return;
+        final double page = controller.page ?? 0.0;
+        final ValueNotifier<double> value = _clusterPageValue(key);
+        if ((page - value.value).abs() > 0.001) value.value = page;
+      });
+      return controller;
+    });
+  }
+
+  ValueNotifier<double> _clusterPageValue(String key) {
+    return _clusterPageValues.putIfAbsent(
+      key,
+      () => ValueNotifier<double>(0.0),
+    );
+  }
+
+  /// Top-rated carousel: same banner, scale, fade and edge peek as the
+  /// Featured Spotlight carousel, with one page per top pick.
+  Widget _buildTopRatedCarousel(
+    _ExploreCluster cluster, {
+    required bool dense,
+  }) {
+    final PageController controller = _clusterController(cluster.key);
+    final ValueNotifier<double> pageValue = _clusterPageValue(cluster.key);
+    return PageView.builder(
+      controller: controller,
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      itemCount: cluster.topPicks.length,
+      itemBuilder: (context, index) {
+        final _TopPick pick = cluster.topPicks[index];
+        final String base = 'top-${cluster.key}-${pick.promo.id}-$index';
+        return AnimatedBuilder(
+          animation: pageValue,
+          builder: (context, _) {
+            final double delta = index - pageValue.value;
+            final double absDelta = delta.abs();
+            final double scale = (1.0 - (absDelta * 0.04)).clamp(0.94, 1.0);
+            final double opacity = (1.0 - (absDelta * 0.25)).clamp(0.55, 1.0);
+
+            return Transform.scale(
+              scale: scale,
+              child: Opacity(
+                opacity: opacity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: ExploreSpotlightBanner(
+                    promo: pick.promo,
+                    dense: dense,
+                    badgeLabel: '#${index + 1} TOP RATED',
+                    subtitleOverride: '★ ${pick.rating.toStringAsFixed(1)} · '
+                        'Top rated in ${cluster.label}',
+                    imageKey: _keyFor(base, _imageKeys),
+                    titleKey: _keyFor(base, _titleKeys),
+                    onOpen: _openDetail,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildClusterCarousel({
+    required _ExploreCluster cluster,
+    required double bannerHeight,
+    required bool dense,
+    required double topPadding,
+  }) {
+    return <Widget>[
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: SizedBox(
+            height: bannerHeight,
+            child: _buildTopRatedCarousel(cluster, dense: dense),
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: _buildPageDots(
+            cluster.topPicks.length,
+            _clusterPageValue(cluster.key),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildClusterSlivers({
+    required List<_ExploreCluster> clusters,
+    required double gutter,
+    required double bannerHeight,
+    required bool dense,
+    required int gridColumns,
+    required double gridAspect,
+    required double railGap,
+    required bool spotlightAbove,
+  }) {
+    final List<Widget> slivers = <Widget>[];
+
+    for (int i = 0; i < clusters.length; i++) {
+      final _ExploreCluster cluster = clusters[i];
+      final ExploreCategoryStyle style = ExploreCategoryStyle.of(cluster.key);
+      final bool hasCarousel = cluster.topPicks.isNotEmpty;
+      // Right under Featured Spotlight, the grid goes first so two carousels
+      // never sit next to each other.
+      final bool gridFirst = hasCarousel && spotlightAbove && i == 0;
+
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            key: i == 0 ? _browseKey : null,
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              AppSpacing.lg,
+              gutter,
+              AppSpacing.sm,
+            ),
+            child: _buildClusterHeader(cluster, style),
+          ),
+        ),
+      );
+
+      if (hasCarousel && !gridFirst) {
+        slivers.addAll(
+          _buildClusterCarousel(
+            cluster: cluster,
+            bannerHeight: bannerHeight,
+            dense: dense,
+            topPadding: 0,
+          ),
+        );
+      }
+
+      if (cluster.rest.isNotEmpty) {
+        slivers.add(
+          _buildPromoGrid(
+            promos: cluster.rest,
+            gutter: gutter,
+            gridColumns: gridColumns,
+            gridAspect: gridAspect,
+            railGap: railGap,
+            keyPrefix: 'cluster-${cluster.key}',
+            topPadding: hasCarousel && !gridFirst ? AppSpacing.md : 0,
+          ),
+        );
+      }
+
+      if (hasCarousel && gridFirst) {
+        slivers.addAll(
+          _buildClusterCarousel(
+            cluster: cluster,
+            bannerHeight: bannerHeight,
+            dense: dense,
+            topPadding: AppSpacing.lg,
+          ),
+        );
+      }
+    }
+    return slivers;
+  }
+
   Widget _buildHeader() {
     final TextTheme textTheme = Theme.of(context).textTheme;
     return Row(
@@ -1044,7 +1449,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                 'Explore',
                 style: textTheme.displaySmall?.copyWith(fontSize: 28),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 'Creators, music, apps & more.',
                 maxLines: 1,
@@ -1063,8 +1468,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           tooltip: _searchOpen ? 'Close search' : 'Search Explore',
           onPressed: _searchOpen ? _closeSearch : _openSearch,
           size: 44,
-          iconColor:
-              _searchOpen ? AppColors.cyanAccent : AppColors.textPrimary,
+          iconColor: _searchOpen ? AppColors.cyanAccent : AppColors.textPrimary,
           background: AppColors.navySurface.withValues(alpha: 0.80),
           borderColor: _searchOpen
               ? AppColors.cyanAccent.withValues(alpha: 0.34)
@@ -1081,70 +1485,72 @@ class _DiscoveryPageState extends State<DiscoveryPage>
       elevation: 1,
       rightSideOnly: true,
       mosaicOpacity: 0.5,
+      // The frame lights up in cyan while the keyboard focus is here.
+      selected: _searchFocus.hasFocus,
+      accent: AppColors.cyanAccent,
       child: SizedBox(
         height: 48,
         child: Row(
-                children: [
-                  const SizedBox(width: 14),
-                  const Icon(
-                    Icons.search_rounded,
-                    color: AppColors.textSecondary,
-                    size: 20,
+          children: [
+            const SizedBox(width: 14),
+            const Icon(
+              Icons.search_rounded,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                focusNode: _searchFocus,
+                textInputAction: TextInputAction.search,
+                autocorrect: false,
+                onSubmitted: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Search anything...',
+                  hintStyle: TextStyle(
+                    color: AppColors.textMuted.withValues(alpha: 0.9),
+                    fontSize: 13.5,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      focusNode: _searchFocus,
-                      textInputAction: TextInputAction.search,
-                      autocorrect: false,
-                      onSubmitted: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Search anything...',
-                        hintStyle: TextStyle(
-                          color: AppColors.textMuted.withValues(alpha: 0.9),
-                          fontSize: 13.5,
-                        ),
-                        filled: false,
-                        isDense: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 12),
-                      ),
+                  filled: false,
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchController,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) {
+                  return const SizedBox(width: AppSpacing.sm);
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: IconButton(
+                    onPressed: _searchController.clear,
+                    tooltip: 'Clear search',
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.textSecondary,
+                      size: 19,
                     ),
                   ),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _searchController,
-                    builder: (context, value, _) {
-                      if (value.text.isEmpty) {
-                        return const SizedBox(width: AppSpacing.sm);
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: IconButton(
-                          onPressed: _searchController.clear,
-                          tooltip: 'Clear search',
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: AppColors.textSecondary,
-                            size: 19,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+                );
+              },
+            ),
+          ],
         ),
+      ),
     );
   }
 
@@ -1152,8 +1558,8 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String query = _searchController.text.trim();
     final String message = searching
-        ? 'No spotlights match "$query".'
-        : 'No spotlights in "$_selectedCategory" yet.';
+        ? 'No listings match "$query".'
+        : 'No listings in "$_selectedCategory" yet.';
 
     return MosaicTile(
       borderRadius: AppRadii.cardSmall,
@@ -1179,10 +1585,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
               ),
             ),
           ),
-          TextButton(
-            onPressed: _resetFilters,
-            child: const Text('Show all'),
-          ),
+          TextButton(onPressed: _resetFilters, child: const Text('Show all')),
         ],
       ),
     );
@@ -1221,14 +1624,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                     promo: slot.promo,
                     dense: dense,
                     rank: slot.rank,
-                    isUnbooked: slot.isUnbooked,
-                    onTapUnbooked: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (_) =>
-                            ChampionSpotlightDialog(initialRank: slot.rank),
-                      );
-                    },
                     imageKey: _keyFor(base, _imageKeys),
                     titleKey: _keyFor(base, _titleKeys),
                     onOpen: _openDetail,
@@ -1242,10 +1637,10 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     );
   }
 
-  Widget _buildPageDots(int count) {
+  Widget _buildPageDots(int count, ValueListenable<double> pageListenable) {
     if (count <= 1) return const SizedBox(height: 14);
     return ValueListenableBuilder<double>(
-      valueListenable: _pageValue,
+      valueListenable: pageListenable,
       builder: (context, page, _) {
         final int active = page.round().clamp(0, count - 1);
         const int maxDots = 5;

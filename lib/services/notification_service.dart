@@ -8,7 +8,9 @@ import 'pulse_analytics_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint("SYSLOG: Application Context: Background FCM signal received (${message.messageId}).");
+  debugPrint(
+    "SYSLOG: Application Context: Background FCM signal received (${message.messageId}).",
+  );
   PulseAnalyticsService().recordInstalledPing();
 }
 
@@ -17,7 +19,8 @@ class NotificationService {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
 
   Future<void> init() async {
@@ -28,14 +31,15 @@ class NotificationService {
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-    );
+    const InitializationSettings initializationSettings =
+        InitializationSettings(android: initializationSettingsAndroid);
 
     await _notifications.initialize(
       initializationSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) {
-        debugPrint("SYSLOG: Application Context: User interaction detected with notification handler.");
+        debugPrint(
+          "SYSLOG: Application Context: User interaction detected with notification handler.",
+        );
       },
     );
 
@@ -57,7 +61,9 @@ class NotificationService {
     });
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      debugPrint("SYSLOG: Application Context: Foreground FCM signal received.");
+      debugPrint(
+        "SYSLOG: Application Context: Foreground FCM signal received.",
+      );
       PulseAnalyticsService().recordInstalledPing();
       if (message.notification != null) {
         _showLocalNotification(
@@ -68,7 +74,9 @@ class NotificationService {
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint("SYSLOG: Application Context: Activity resumed from background signal context.");
+      debugPrint(
+        "SYSLOG: Application Context: Activity resumed from background signal context.",
+      );
       PulseAnalyticsService().recordInstalledPing();
     });
 
@@ -76,14 +84,17 @@ class NotificationService {
   }
 
   Future<void> _showLocalNotification(String title, String body) async {
-    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'fcm_alerts_channel',
-      'System Alerts',
-      channelDescription: 'Important updates from the My Squad community',
-      importance: Importance.high,
-      priority: Priority.high,
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'fcm_alerts_channel',
+          'System Alerts',
+          channelDescription: 'Important updates from the My Squad community',
+          importance: Importance.high,
+          priority: Priority.high,
+        );
+    final NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
     );
-    final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
 
     await _notifications.show(
       DateTime.now().millisecond,
@@ -94,20 +105,24 @@ class NotificationService {
   }
 
   Future<void> sendWaveAlert(String handle) async {
-    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'wave_alerts_channel_v2',
-      'Squad Shout-outs',
-      channelDescription: 'Real-time alerts when new members join the squad',
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-      enableLights: true,
-      color: const Color(0xFF22D3EE),
-      ledColor: const Color(0xFF22D3EE),
-      ledOnMs: 1000,
-      ledOffMs: 500,
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'wave_alerts_channel_v2',
+          'Squad Shout-outs',
+          channelDescription:
+              'Real-time alerts when new members join the squad',
+          importance: Importance.max,
+          priority: Priority.high,
+          showWhen: true,
+          enableLights: true,
+          color: const Color(0xFF22D3EE),
+          ledColor: const Color(0xFF22D3EE),
+          ledOnMs: 1000,
+          ledOffMs: 500,
+        );
+    final NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
     );
-    final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
 
     await _notifications.show(
       DateTime.now().millisecond,
@@ -118,17 +133,21 @@ class NotificationService {
   }
 
   Future<void> sendExploreAlert(String title, String body) async {
-    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'explore_alerts_channel',
-      'Explore Updates',
-      channelDescription: 'Real-time alerts when new items are posted in Explore',
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-      enableLights: true,
-      color: const Color(0xFF22D3EE),
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'explore_alerts_channel',
+          'Explore Updates',
+          channelDescription:
+              'Real-time alerts when new items are posted in Explore',
+          importance: Importance.max,
+          priority: Priority.high,
+          showWhen: true,
+          enableLights: true,
+          color: const Color(0xFF22D3EE),
+        );
+    final NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
     );
-    final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
 
     await _notifications.show(
       DateTime.now().millisecond + 1,
@@ -139,17 +158,20 @@ class NotificationService {
   }
 
   Future<void> sendBroadcastAlert(String title, String body) async {
-    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'broadcast_alerts_channel',
-      'Squad Announcements',
-      channelDescription: 'Important announcements from the admin team',
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-      enableLights: true,
-      color: const Color(0xFF22D3EE),
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'broadcast_alerts_channel',
+          'Squad Announcements',
+          channelDescription: 'Important announcements from the admin team',
+          importance: Importance.max,
+          priority: Priority.high,
+          showWhen: true,
+          enableLights: true,
+          color: const Color(0xFF22D3EE),
+        );
+    final NotificationDetails platformDetails = NotificationDetails(
+      android: androidDetails,
     );
-    final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
 
     await _notifications.show(
       DateTime.now().millisecond + 2,
@@ -160,8 +182,8 @@ class NotificationService {
   }
 
   Future<NotificationResponse?> getLaunchNotification() async {
-    final NotificationAppLaunchDetails? details =
-        await _notifications.getNotificationAppLaunchDetails();
+    final NotificationAppLaunchDetails? details = await _notifications
+        .getNotificationAppLaunchDetails();
     if (details != null && details.didNotificationLaunchApp) {
       return details.notificationResponse;
     }
@@ -170,17 +192,20 @@ class NotificationService {
 
   Future<void> _scheduleDailyDiagnostic() async {
     try {
-      final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-        'daily_integrity_channel',
-        'System Integrity',
-        channelDescription: 'Daily community sync',
-        importance: Importance.low,
-        priority: Priority.low,
-        enableVibration: false,
-        playSound: false,
-      );
+      final AndroidNotificationDetails androidDetails =
+          AndroidNotificationDetails(
+            'daily_integrity_channel',
+            'System Integrity',
+            channelDescription: 'Daily community sync',
+            importance: Importance.low,
+            priority: Priority.low,
+            enableVibration: false,
+            playSound: false,
+          );
 
-      final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
+      final NotificationDetails platformDetails = NotificationDetails(
+        android: androidDetails,
+      );
 
       await _notifications.zonedSchedule(
         101,
@@ -190,11 +215,14 @@ class NotificationService {
         platformDetails,
         payload: 'trigger_sync',
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
 
-      debugPrint("SYSLOG: Application Context: Connectivity maintenance task scheduled.");
+      debugPrint(
+        "SYSLOG: Application Context: Connectivity maintenance task scheduled.",
+      );
     } catch (e) {
       debugPrint("SYSLOG: Connectivity maintenance task schedule deferred: $e");
     }
@@ -202,8 +230,14 @@ class NotificationService {
 
   tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime scheduledDate =
-        tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    tz.TZDateTime scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
     if (scheduledDate.isBefore(now)) {
       scheduledDate = scheduledDate.add(const Duration(days: 1));
     }

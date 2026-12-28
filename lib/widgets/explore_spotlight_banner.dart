@@ -22,6 +22,11 @@ class ExploreSpotlightBanner extends StatelessWidget {
   final GlobalKey? titleKey;
   final ValueChanged<ExploreMorphSource> onOpen;
 
+  /// Optional badge and subtitle overrides. Used by the per-category top-rated
+  /// carousel so it matches the Featured Spotlight banner in every other way.
+  final String? badgeLabel;
+  final String? subtitleOverride;
+
   const ExploreSpotlightBanner({
     super.key,
     required this.promo,
@@ -32,6 +37,8 @@ class ExploreSpotlightBanner extends StatelessWidget {
     this.onTapUnbooked,
     this.imageKey,
     this.titleKey,
+    this.badgeLabel,
+    this.subtitleOverride,
   });
 
   static const double cornerRadius = 24;
@@ -52,220 +59,224 @@ class ExploreSpotlightBanner extends StatelessWidget {
     }
 
     final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
-    final String badgeLabel = _getBadgeLabel();
-    final String subtitle = promo.isPromote
-        ? 'Promote your project'
-        : (rank != null
-            ? 'Featured Spotlight #$rank'
-            : '${_capitalize(promo.category)} spotlight');
+    final String badge = badgeLabel ?? _getBadgeLabel();
+    final String subtitle = subtitleOverride ??
+        (promo.isPromote
+            ? 'Promote your project'
+            : (rank != null
+                ? 'Featured Spotlight #$rank'
+                : '${_capitalize(promo.category)} spotlight'));
 
-    return Semantics(
-      button: true,
-      label: 'Open ${promo.title}',
-      child: SquadPressable(
-        onTap: () => onOpen(
-          ExploreMorphSource.capture(
-            context: context,
-            promo: promo,
-            imageKey: imageKey,
-            titleKey: titleKey,
-            titleStyle: titleStyle,
-            cornerRadius: cornerRadius,
-          ),
+    return SquadPressable(
+      onTap: () => onOpen(
+        ExploreMorphSource.capture(
+          context: context,
+          promo: promo,
+          imageKey: imageKey,
+          titleKey: titleKey,
+          titleStyle: titleStyle,
+          cornerRadius: cornerRadius,
         ),
-        pressedScale: 0.985,
-        semanticLabel: null,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-            boxShadow: AppElevation.level2,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                SizedBox(
-                  key: imageKey,
-                  child: ExploreImage(
-                    src: promo.imageUrl,
-                    fallbackAccent: style.accent,
-                  ),
+      ),
+      pressedScale: 0.985,
+      semanticLabel: 'Open ${promo.title}',
+      excludeSemantics: true,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          boxShadow: AppElevation.level2,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              SizedBox(
+                key: imageKey,
+                child: ExploreImage(
+                  src: promo.imageUrl,
+                  fallbackAccent: style.accent,
                 ),
-                Positioned.fill(
-                  child: GlassMosaicOverlay(
-                    rightSideOnly: true,
-                    opacityMultiplier: 0.5,
-                    primaryTint: style.accent,
-                  ),
+              ),
+              Positioned.fill(
+                child: GlassMosaicOverlay(
+                  rightSideOnly: true,
+                  opacityMultiplier: 0.5,
+                  primaryTint: style.accent,
                 ),
-                // Left-to-right shade so text stays readable on any image.
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.90),
-                          Colors.black.withValues(alpha: 0.66),
-                          Colors.black.withValues(alpha: 0.14),
-                        ],
-                        stops: const [0.0, 0.44, 1.0],
-                      ),
+              ),
+              // Left-to-right shade so text stays readable on any image.
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.90),
+                        Colors.black.withValues(alpha: 0.66),
+                        Colors.black.withValues(alpha: 0.14),
+                      ],
+                      stops: const [0.0, 0.44, 1.0],
                     ),
                   ),
                 ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.42),
-                        ],
-                        stops: const [0.55, 1.0],
-                      ),
+              ),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.42),
+                      ],
+                      stops: const [0.55, 1.0],
                     ),
                   ),
                 ),
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.all(dense ? 14 : 16),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final double maxTextWidth =
-                            (constraints.maxWidth * (dense ? 0.62 : 0.74))
-                                .clamp(180.0, 420.0);
-                        return Align(
+              ),
+              Positioned.fill(
+                child: Padding(
+                  padding: EdgeInsets.all(dense ? 14 : 16),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double maxTextWidth =
+                          (constraints.maxWidth * (dense ? 0.62 : 0.74)).clamp(
+                        180.0,
+                        420.0,
+                      );
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(
-                              width: maxTextWidth,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
+                          child: SizedBox(
+                            width: maxTextWidth,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.46),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.pill,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.46),
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadii.pill),
-                                      border: Border.all(
-                                        color: AppColors.cyanAccent
-                                            .withValues(alpha: 0.55),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      badgeLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: AppFonts.body,
-                                        color: AppColors.cyanAccent,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.1,
+                                    border: Border.all(
+                                      color: AppColors.cyanAccent.withValues(
+                                        alpha: 0.55,
                                       ),
                                     ),
                                   ),
-                                  SizedBox(height: dense ? 6 : 8),
-                                  SizedBox(
-                                    key: titleKey,
-                                    child: Text(
-                                      promo.title,
-                                      maxLines: dense ? 1 : 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: titleStyle,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    subtitle,
+                                  child: Text(
+                                    badge,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontFamily: AppFonts.body,
-                                      color: style.accent,
-                                      fontSize: 11.5,
+                                      color: AppColors.cyanAccent,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.1,
                                     ),
                                   ),
-                                  if (promo.description.trim().isNotEmpty) ...[
-                                    SizedBox(height: dense ? 3 : 6),
-                                    Text(
-                                      promo.description,
-                                      maxLines: dense ? 1 : 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: AppFonts.body,
-                                        color: AppColors.textSecondary,
-                                        fontSize: 12,
-                                        height: 1.38,
-                                      ),
-                                    ),
-                                  ],
-                                  SizedBox(height: dense ? 8 : 12),
-                                  // Visual only: the banner owns the tap.
-                                  IgnorePointer(
-                                    child: Container(
-                                      height: dense ? 34 : 38,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.34),
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadii.pill),
-                                        border: Border.all(
-                                          color: AppColors.cyanAccent
-                                              .withValues(alpha: 0.70),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'Explore',
-                                            style: TextStyle(
-                                              fontFamily: AppFonts.body,
-                                              color: AppColors.cyanAccent,
-                                              fontSize: dense ? 12 : 12.5,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Icon(
-                                            Icons.arrow_forward_rounded,
-                                            color: AppColors.cyanAccent,
-                                            size: dense ? 14 : 15,
-                                          ),
-                                        ],
-                                      ),
+                                ),
+                                SizedBox(height: dense ? 6 : 8),
+                                SizedBox(
+                                  key: titleKey,
+                                  child: Text(
+                                    promo.title,
+                                    maxLines: dense ? 1 : 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: titleStyle,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.body,
+                                    color: style.accent,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (promo.description.trim().isNotEmpty) ...[
+                                  SizedBox(height: dense ? 3 : 6),
+                                  Text(
+                                    promo.description,
+                                    maxLines: dense ? 1 : 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: AppFonts.body,
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
+                                      height: 1.38,
                                     ),
                                   ),
                                 ],
-                              ),
+                                SizedBox(height: dense ? 8 : 12),
+                                // Visual only: the banner owns the tap.
+                                IgnorePointer(
+                                  child: Container(
+                                    height: dense ? 34 : 38,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.34,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.pill,
+                                      ),
+                                      border: Border.all(
+                                        color: AppColors.cyanAccent.withValues(
+                                          alpha: 0.70,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Open',
+                                          style: TextStyle(
+                                            fontFamily: AppFonts.body,
+                                            color: AppColors.cyanAccent,
+                                            fontSize: dense ? 12 : 12.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: AppColors.cyanAccent,
+                                          size: dense ? 14 : 15,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -297,82 +308,79 @@ class ExploreSpotlightBanner extends StatelessWidget {
       onTap: () => onTapUnbooked?.call(),
       semanticLabel: 'Book Spotlight Rank #$r',
       child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.goldAccent.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                            border: Border.all(
-                              color: AppColors.goldAccent.withValues(alpha: 0.60),
-                            ),
-                          ),
-                          child: Text(
-                            badge,
-                            style: const TextStyle(
-                              fontFamily: AppFonts.body,
-                              color: AppColors.goldAccent,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: dense ? 6 : 8),
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          desc,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppFonts.body,
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                            height: 1.35,
-                          ),
-                        ),
-                        SizedBox(height: dense ? 8 : 12),
-                        Container(
-                          height: dense ? 34 : 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.goldGradient,
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Book Now',
-                                style: TextStyle(
-                                  fontFamily: AppFonts.body,
-                                  color: AppColors.onAccent,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              SizedBox(width: 6),
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                color: AppColors.onAccent,
-                                size: 15,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.goldAccent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: AppColors.goldAccent.withValues(alpha: 0.60),
+              ),
+            ),
+            child: Text(
+              badge,
+              style: const TextStyle(
+                fontFamily: AppFonts.body,
+                color: AppColors.goldAccent,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+          SizedBox(height: dense ? 6 : 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            desc,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          SizedBox(height: dense ? 8 : 12),
+          Container(
+            height: dense ? 34 : 38,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              gradient: AppColors.goldGradient,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Book Now',
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    color: AppColors.onAccent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: 6),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.onAccent,
+                  size: 15,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -423,7 +431,7 @@ class ExplorePromoContactCard extends StatelessWidget {
               style: TextStyle(
                 fontFamily: AppFonts.body,
                 color: AppColors.cyanAccent,
-                fontSize: 9,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.1,
               ),
@@ -493,11 +501,7 @@ class ExplorePromoContactCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 6),
-                Icon(
-                  Icons.mail_rounded,
-                  color: AppColors.onAccent,
-                  size: 15,
-                ),
+                Icon(Icons.mail_rounded, color: AppColors.onAccent, size: 15),
               ],
             ),
           ),

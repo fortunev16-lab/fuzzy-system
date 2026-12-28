@@ -8,6 +8,10 @@ class ExplorePromo {
   final String link;
   final String category;
 
+  /// Device id of the project owner, when the promo record has one.
+  /// Used so the owner can reply on the Builder feedback board.
+  final String ownerUid;
+
   const ExplorePromo({
     required this.id,
     required this.title,
@@ -15,6 +19,7 @@ class ExplorePromo {
     required this.imageUrl,
     required this.link,
     required this.category,
+    this.ownerUid = '',
   });
 
   static const String fallbackImageUrl =
@@ -27,11 +32,22 @@ class ExplorePromo {
       id: map['id'] as String? ?? map['title'] as String? ?? '',
       title: map['title'] as String? ?? 'Featured Spotlight',
       description: map['desc'] as String? ?? map['subtitle'] as String? ?? '',
-      imageUrl: map['image'] as String? ??
+      imageUrl:
+          map['image'] as String? ??
           map['imageUrl'] as String? ??
           fallbackImageUrl,
       link: map['link'] as String? ?? '',
       category: (map['category'] as String? ?? 'spotlight').trim(),
+      ownerUid:
+          (map['ownerUid'] ??
+                  map['uid'] ??
+                  map['buyerUid'] ??
+                  map['creatorUid'] ??
+                  map['createdBy'] ??
+                  map['deviceId'] ??
+                  '')
+              .toString()
+              .trim(),
     );
   }
 }

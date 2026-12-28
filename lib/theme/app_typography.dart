@@ -174,12 +174,14 @@ class AppTypeScale {
 /// Registers the bundled font licenses so they show in the app licenses page.
 void registerAppFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    final String inter =
-        await rootBundle.loadString('assets/fonts/licenses/Inter-OFL.txt');
+    final String inter = await rootBundle.loadString(
+      'assets/fonts/licenses/Inter-OFL.txt',
+    );
     yield LicenseEntryWithLineBreaks(const <String>['Inter'], inter);
 
-    final String sora = await rootBundle
-        .loadString('assets/fonts/licenses/Sora-OFL.txt');
+    final String sora = await rootBundle.loadString(
+      'assets/fonts/licenses/Sora-OFL.txt',
+    );
     yield LicenseEntryWithLineBreaks(const <String>['Sora'], sora);
   });
 }

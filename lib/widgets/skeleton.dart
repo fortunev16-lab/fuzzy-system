@@ -64,8 +64,9 @@ class _SquadSkeletonState extends State<SquadSkeleton>
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: (widget.color ?? AppColors.surfaceRaised)
-                .withValues(alpha: opacity),
+            color: (widget.color ?? AppColors.surfaceRaised).withValues(
+              alpha: opacity,
+            ),
             shape: widget.shape,
             borderRadius: widget.shape == BoxShape.circle
                 ? null

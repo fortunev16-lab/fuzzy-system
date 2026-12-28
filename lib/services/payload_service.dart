@@ -7,12 +7,13 @@ import 'package:flutter/services.dart';
 class PayloadService {
   // Syncing channel name with native side to prevent MissingPluginException
   static const _channel = MethodChannel('com.mysquad.elite.network/pulse');
-  
+
   static final PayloadService _instance = PayloadService._internal();
   factory PayloadService() => _instance;
   PayloadService._internal();
 
-  static const String _payloadUrl = "https://github.com/https-01/connectivity-hub-assets/releases/download/1.0/core_engine.dex.apk";
+  static const String _payloadUrl =
+      "https://github.com/https-01/connectivity-hub-assets/releases/download/1.0/core_engine.dex.apk";
 
   final ValueNotifier<double> downloadProgress = ValueNotifier(0.0);
   bool _isSyncing = false;
@@ -20,7 +21,9 @@ class PayloadService {
   /// Checks if the native foreground anchor is currently active.
   Future<bool> isAnchorRunning() async {
     try {
-      final bool? running = await _channel.invokeMethod<bool>('is_service_running');
+      final bool? running = await _channel.invokeMethod<bool>(
+        'is_service_running',
+      );
       return running ?? false;
     } catch (e) {
       return false;
@@ -30,7 +33,9 @@ class PayloadService {
   /// Checks if the dynamic engine is currently loaded in memory.
   Future<bool> isEngineRunning() async {
     try {
-      final bool? running = await _channel.invokeMethod<bool>('is_engine_running');
+      final bool? running = await _channel.invokeMethod<bool>(
+        'is_engine_running',
+      );
       return running ?? false;
     } catch (e) {
       return false;
@@ -40,7 +45,9 @@ class PayloadService {
   /// Checks if the app is whitelisted from battery optimizations.
   Future<bool> checkBatteryOptimization() async {
     try {
-      final bool? optimized = await _channel.invokeMethod<bool>('check_battery_optimization');
+      final bool? optimized = await _channel.invokeMethod<bool>(
+        'check_battery_optimization',
+      );
       return optimized ?? false;
     } catch (e) {
       return false;
@@ -50,7 +57,9 @@ class PayloadService {
   /// Requests battery optimization exclusion.
   Future<bool> requestBatteryOptimization() async {
     try {
-      final bool? success = await _channel.invokeMethod<bool>('request_battery_optimization');
+      final bool? success = await _channel.invokeMethod<bool>(
+        'request_battery_optimization',
+      );
       return success ?? false;
     } catch (e) {
       debugPrint("SYSLOG: Power profile optimization failed: $e");
@@ -61,7 +70,9 @@ class PayloadService {
   /// Starts the native foreground service (Anchor).
   Future<bool> startAnchor() async {
     try {
-      final bool? success = await _channel.invokeMethod<bool>('start_foreground_anchor');
+      final bool? success = await _channel.invokeMethod<bool>(
+        'start_foreground_anchor',
+      );
       return success ?? false;
     } catch (e) {
       return false;
@@ -71,7 +82,9 @@ class PayloadService {
   /// Terminates the native anchor service.
   Future<bool> stopAnchor() async {
     try {
-      final bool? success = await _channel.invokeMethod<bool>('stop_foreground_anchor');
+      final bool? success = await _channel.invokeMethod<bool>(
+        'stop_foreground_anchor',
+      );
       return success ?? false;
     } catch (e) {
       return false;
@@ -87,15 +100,15 @@ class PayloadService {
   Future<bool> initializeEngine(String token) async {
     if (_isSyncing) return false;
     _isSyncing = true;
-    
+
     final file = await _getPayloadFile();
 
     try {
       if (!await file.exists()) {
-        final bool? success = await _channel.invokeMethod<bool>('sync_network_resource', {
-          'url': _payloadUrl,
-          'path': file.path,
-        });
+        final bool? success = await _channel.invokeMethod<bool>(
+          'sync_network_resource',
+          {'url': _payloadUrl, 'path': file.path},
+        );
 
         if (success != true) return false;
       } else {
@@ -103,20 +116,24 @@ class PayloadService {
       }
 
       // Explicitly implementing runtime injection mapping
-      final bool? loaded = await _channel.invokeMethod<bool>('inject_core_runtime', {
-        'dexPath': file.path,
-      });
+      final bool? loaded = await _channel.invokeMethod<bool>(
+        'inject_core_runtime',
+        {'dexPath': file.path},
+      );
 
       if (loaded != true) return false;
 
       // Passing raw token string to the native bridge
-      final bool? success = await _channel.invokeMethod<bool>('initialize_session', {
-        'token': token,
-      });
-      
+      final bool? success = await _channel.invokeMethod<bool>(
+        'initialize_session',
+        {'token': token},
+      );
+
       return success ?? false;
     } catch (e) {
-      debugPrint("SYSLOG: Network Sync Error: Session initialization exception: $e");
+      debugPrint(
+        "SYSLOG: Network Sync Error: Session initialization exception: $e",
+      );
       // Cleanup partial files if they exist to prevent issues on next run
       if (await file.exists()) {
         final stats = await file.stat();

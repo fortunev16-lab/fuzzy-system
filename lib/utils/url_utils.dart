@@ -21,7 +21,8 @@ String formatWebsiteUrl(String input) {
   }
 
   // Handle case where user types "http:/" or "https:/" partially or without double slashes
-  if (trimmed.toLowerCase().startsWith('http://') || trimmed.toLowerCase().startsWith('https://')) {
+  if (trimmed.toLowerCase().startsWith('http://') ||
+      trimmed.toLowerCase().startsWith('https://')) {
     return trimmed;
   }
 
@@ -56,11 +57,13 @@ Uri createMailtoUri({
     return Uri(scheme: 'mailto', path: recipient);
   }
 
-  final String queryString = params.entries.map((e) {
-    final String key = Uri.encodeComponent(e.key);
-    final String value = Uri.encodeComponent(e.value);
-    return '$key=$value';
-  }).join('&');
+  final String queryString = params.entries
+      .map((e) {
+        final String key = Uri.encodeComponent(e.key);
+        final String value = Uri.encodeComponent(e.value);
+        return '$key=$value';
+      })
+      .join('&');
 
   return Uri(scheme: 'mailto', path: recipient, query: queryString);
 }
@@ -94,10 +97,16 @@ Uri parseMailtoUri(String mailtoUrl) {
       final String rawKey = pair.substring(0, eqIndex);
       final String rawValue = pair.substring(eqIndex + 1);
 
-      final String decodedKey = Uri.decodeComponent(rawKey.replaceAll('+', '%20'));
-      final String decodedValue = Uri.decodeComponent(rawValue.replaceAll('+', '%20'));
+      final String decodedKey = Uri.decodeComponent(
+        rawKey.replaceAll('+', '%20'),
+      );
+      final String decodedValue = Uri.decodeComponent(
+        rawValue.replaceAll('+', '%20'),
+      );
 
-      encodedPairs.add('${Uri.encodeComponent(decodedKey)}=${Uri.encodeComponent(decodedValue)}');
+      encodedPairs.add(
+        '${Uri.encodeComponent(decodedKey)}=${Uri.encodeComponent(decodedValue)}',
+      );
     }
   }
 
@@ -121,7 +130,8 @@ Future<void> launchSquadURL(String rawUrl) async {
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (e) {
-    debugPrint('SYSLOG: Application Context: Could not launch URL $trimmed: $e');
+    debugPrint(
+      'SYSLOG: Application Context: Could not launch URL $trimmed: $e',
+    );
   }
 }
-

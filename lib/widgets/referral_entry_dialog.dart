@@ -56,7 +56,7 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
             ),
             SizedBox(height: isLandscape ? AppSpacing.sm : AppSpacing.md),
             Text(
-              'Enter squad code',
+              'Have a friend code?',
               textAlign: TextAlign.center,
               style: textTheme.headlineSmall?.copyWith(
                 fontSize: isLandscape ? 18 : 21,
@@ -64,7 +64,7 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
             ),
             SizedBox(height: isLandscape ? 6 : AppSpacing.xs),
             Text(
-              'Got a code from your bro? Enter it below to link up with the movement.',
+              'Enter the code from a friend to link your account.',
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
@@ -87,7 +87,7 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
                 letterSpacing: 4,
               ),
               decoration: InputDecoration(
-                hintText: 'CODE123',
+                hintText: 'A1B2C3',
                 hintStyle: TextStyle(
                   color: AppColors.textMuted.withValues(alpha: 0.8),
                   letterSpacing: 2,
@@ -97,14 +97,14 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
             ),
             SizedBox(height: isLandscape ? AppSpacing.md : AppSpacing.xl),
             SquadPrimaryButton(
-              label: 'LINK SQUAD',
+              label: _isLoading ? 'LINKING...' : 'Link code',
               isLoading: _isLoading,
               height: isLandscape ? 48 : 52,
               onPressed: _isLoading ? null : _submit,
             ),
             const SizedBox(height: AppSpacing.xs),
             TextButton(
-              onPressed: _isLoading ? null : () => Navigator.pop(context),
+              onPressed: _isLoading ? null : _skip,
               child: Text(
                 "I don't have a code",
                 style: textTheme.bodySmall?.copyWith(
@@ -119,6 +119,15 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
     );
   }
 
+  Future<void> _skip() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('referral_processed', true);
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
   Future<void> _submit() async {
     if (_isLoading) return;
     setState(() {
@@ -126,8 +135,9 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
       _error = null;
     });
 
-    final bool success =
-        await PulseAnalyticsService().applyReferralCode(_codeController.text);
+    final bool success = await PulseAnalyticsService().applyReferralCode(
+      _codeController.text,
+    );
     if (!mounted) return;
 
     if (success) {
@@ -143,7 +153,7 @@ class _ReferralEntryDialogState extends State<ReferralEntryDialog> {
     } else {
       setState(() {
         _isLoading = false;
-        _error = 'Invalid code. Check with your bro!';
+        _error = 'That code did not work. Check it and try again.';
       });
     }
   }

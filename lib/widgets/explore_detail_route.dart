@@ -16,9 +16,9 @@ Future<void> showExploreDetailMorph(
   ExploreMorphSource source,
 ) {
   final bool reduceMotion = AppMotion.reduceMotion(context);
-  return Navigator.of(context).push(
-    ExploreDetailRoute(source: source, reduceMotion: reduceMotion),
-  );
+  return Navigator.of(
+    context,
+  ).push(ExploreDetailRoute(source: source, reduceMotion: reduceMotion));
 }
 
 class ExploreDetailRoute extends PageRoute<void> {
@@ -27,10 +27,8 @@ class ExploreDetailRoute extends PageRoute<void> {
   final ValueNotifier<bool> _settled;
   bool _disposed = false;
 
-  ExploreDetailRoute({
-    required this.source,
-    required this.reduceMotion,
-  }) : _settled = ValueNotifier<bool>(reduceMotion);
+  ExploreDetailRoute({required this.source, required this.reduceMotion})
+    : _settled = ValueNotifier<bool>(reduceMotion);
 
   @override
   bool get opaque => false;
@@ -159,11 +157,12 @@ class _ExploreMorphTransition extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ExploreDetailMetrics metrics =
-        ExploreDetailMetrics.of(context, source.promo.title);
+    final ExploreDetailMetrics metrics = ExploreDetailMetrics.of(
+      context,
+      source.promo.title,
+    );
     final ExplorePromo promo = source.promo;
-    final ExploreCategoryStyle style =
-        ExploreCategoryStyle.of(promo.category);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
     final Widget image = ExploreImage(
       src: promo.imageUrl,
       fallbackAccent: style.accent,
@@ -239,8 +238,7 @@ class _ExploreMorphTransition extends StatelessWidget {
     Widget image,
   ) {
     final ExplorePromo promo = source.promo;
-    final Rect imageRect =
-        Rect.lerp(source.imageRect, metrics.imageRect, t)!;
+    final Rect imageRect = Rect.lerp(source.imageRect, metrics.imageRect, t)!;
     final BorderRadius imageRadius = BorderRadius.lerp(
       BorderRadius.circular(source.cornerRadius),
       BorderRadius.zero,

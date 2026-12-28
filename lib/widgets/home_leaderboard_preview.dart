@@ -40,25 +40,29 @@ class HomeLeaderboardPreview extends StatelessWidget {
             }
 
             final map = snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
-            final items = map.entries.where((e) {
-              if (e.value is! Map) return false;
-              final u = Map<dynamic, dynamic>.from(e.value as Map);
-              return PulseAnalyticsService.extractNickname(u).isNotEmpty;
-            }).toList()
-              ..sort((a, b) {
-                final aMap = Map<dynamic, dynamic>.from(a.value as Map);
-                final bMap = Map<dynamic, dynamic>.from(b.value as Map);
-                final aActive = aMap['active'] == true ? 1 : 0;
-                final bActive = bMap['active'] == true ? 1 : 0;
-                if (bActive != aActive) return bActive.compareTo(aActive);
-                return PulseAnalyticsService.extractNickname(aMap).compareTo(PulseAnalyticsService.extractNickname(bMap));
-              });
-            
+            final items =
+                map.entries.where((e) {
+                  if (e.value is! Map) return false;
+                  final u = Map<dynamic, dynamic>.from(e.value as Map);
+                  return PulseAnalyticsService.extractNickname(u).isNotEmpty;
+                }).toList()..sort((a, b) {
+                  final aMap = Map<dynamic, dynamic>.from(a.value as Map);
+                  final bMap = Map<dynamic, dynamic>.from(b.value as Map);
+                  final aActive = aMap['active'] == true ? 1 : 0;
+                  final bActive = bMap['active'] == true ? 1 : 0;
+                  if (bActive != aActive) return bActive.compareTo(aActive);
+                  return PulseAnalyticsService.extractNickname(
+                    aMap,
+                  ).compareTo(PulseAnalyticsService.extractNickname(bMap));
+                });
+
             final topThree = items.take(3).toList();
 
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: topThree.map((item) => _buildMemberAvatar(item)).toList(),
+              children: topThree
+                  .map((item) => _buildMemberAvatar(item))
+                  .toList(),
             );
           },
         ),
@@ -80,7 +84,11 @@ class HomeLeaderboardPreview extends StatelessWidget {
               backgroundColor: const Color(0xFF06B6D4),
               child: Text(
                 handle.isNotEmpty ? handle[0].toUpperCase() : "?",
-                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  color: Colors.black,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
             if (isActive)
@@ -102,7 +110,11 @@ class HomeLeaderboardPreview extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           handle,
-          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );

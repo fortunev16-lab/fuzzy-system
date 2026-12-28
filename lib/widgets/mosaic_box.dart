@@ -67,7 +67,8 @@ class MosaicBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BorderRadius radius = BorderRadius.circular(borderRadius);
-    final Color base = baseColor ?? AppColors.navySurface.withValues(alpha: 0.86);
+    final Color base =
+        baseColor ?? AppColors.navySurface.withValues(alpha: 0.86);
     final Color accent = borderColor ?? AppColors.cyanAccent;
 
     final Widget box = RepaintBoundary(
@@ -136,10 +137,7 @@ class MosaicBox extends StatelessWidget {
                 ),
               ),
 
-              Padding(
-                padding: padding ?? AppSpacing.cardPadding,
-                child: child,
-              ),
+              Padding(padding: padding ?? AppSpacing.cardPadding, child: child),
 
               // Crisp 1px border.
               Positioned.fill(

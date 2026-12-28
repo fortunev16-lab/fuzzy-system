@@ -57,3 +57,9 @@ temp_ocr/
 explore.png
 .tmpdev/
 
+# User excluded items
+admin/
+database.rules.json
+.freebuff/
+
+

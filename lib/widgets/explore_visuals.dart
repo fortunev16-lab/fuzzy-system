@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'skeleton.dart';
+import 'tactile.dart';
 
 /// Visual identity for one spotlight category: icon and accent colour.
 /// Used by category cards, badges and section accents. The style depends only
@@ -90,15 +91,15 @@ class ExploreSectionHeader extends StatelessWidget {
     final Widget trailingWidget = trailing == null
         ? const SizedBox.shrink()
         : (onTrailingTap != null
-            ? SquadTextTrailing(label: trailing!, onTap: onTrailingTap!)
-            : Text(
-                trailing!,
-                maxLines: 1,
-                style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.textMuted,
-                  fontSize: 11,
-                ),
-              ));
+              ? SquadTextTrailing(label: trailing!, onTap: onTrailingTap!)
+              : Text(
+                  trailing!,
+                  maxLines: 1,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                  ),
+                ));
 
     return Row(
       children: [
@@ -136,39 +137,40 @@ class SquadTextTrailing extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const SquadTextTrailing(
-      {super.key, required this.label, required this.onTap});
+  const SquadTextTrailing({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontFamily: AppFonts.body,
-                  color: AppColors.cyanAccent,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.chevron_right_rounded,
+    return TactilePressable(
+      onTap: onTap,
+      spec: TactileSpec.subtle,
+      semanticLabel: label,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontFamily: AppFonts.body,
                 color: AppColors.cyanAccent,
-                size: 15,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.cyanAccent,
+              size: 15,
+            ),
+          ],
         ),
       ),
     );
@@ -202,7 +204,7 @@ class ExploreCategoryBadge extends StatelessWidget {
         style: TextStyle(
           fontFamily: AppFonts.body,
           color: accent,
-          fontSize: 8.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.9,
         ),
@@ -233,9 +235,7 @@ class ExploreImage extends StatelessWidget {
           ],
         ),
       ),
-      child: Center(
-        child: Icon(Icons.image_rounded, color: accent, size: 26),
-      ),
+      child: Center(child: Icon(Icons.image_rounded, color: accent, size: 26)),
     );
 
     if (src.isEmpty) return fallback;

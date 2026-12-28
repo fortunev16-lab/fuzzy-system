@@ -47,7 +47,8 @@ class AppColors {
   // Text colors
   static const Color textPrimary = Color(0xFFF8FAFC);
   static const Color textSecondary = Color(0xFF9AA8BC);
-  static const Color textMuted = Color(0xFF64748B);
+  // Lighter muted tone: about 5:1 contrast on dark cards.
+  static const Color textMuted = Color(0xFF8A99AE);
   static const Color textDisabled = Color(0xFF475569);
   static const Color textSubtle = Color(0xB8FFFFFF); // 72% white
 
@@ -152,18 +153,24 @@ class AppRadii {
   static const double navPill = 32;
   static const double pill = 999;
 
-  static const BorderRadius chipRadius =
-      BorderRadius.all(Radius.circular(chip));
-  static const BorderRadius buttonRadius =
-      BorderRadius.all(Radius.circular(button));
-  static const BorderRadius cardSmallRadius =
-      BorderRadius.all(Radius.circular(cardSmall));
-  static const BorderRadius cardRadius =
-      BorderRadius.all(Radius.circular(card));
-  static const BorderRadius heroRadius =
-      BorderRadius.all(Radius.circular(hero));
-  static const BorderRadius sheetRadius =
-      BorderRadius.all(Radius.circular(sheet));
+  static const BorderRadius chipRadius = BorderRadius.all(
+    Radius.circular(chip),
+  );
+  static const BorderRadius buttonRadius = BorderRadius.all(
+    Radius.circular(button),
+  );
+  static const BorderRadius cardSmallRadius = BorderRadius.all(
+    Radius.circular(cardSmall),
+  );
+  static const BorderRadius cardRadius = BorderRadius.all(
+    Radius.circular(card),
+  );
+  static const BorderRadius heroRadius = BorderRadius.all(
+    Radius.circular(hero),
+  );
+  static const BorderRadius sheetRadius = BorderRadius.all(
+    Radius.circular(sheet),
+  );
 }
 
 /// Motion tokens and reduced-motion helpers.
@@ -289,14 +296,14 @@ class AppElevation {
 
   /// Level 2 shadow with a soft accent glow for focused surfaces.
   static List<BoxShadow> lift(Color accent, {double glow = 0.20}) => [
-        BoxShadow(
-          color: accent.withValues(alpha: glow),
-          blurRadius: 28,
-          spreadRadius: -8,
-          offset: const Offset(0, 12),
-        ),
-        ...level2,
-      ];
+    BoxShadow(
+      color: accent.withValues(alpha: glow),
+      blurRadius: 28,
+      spreadRadius: -8,
+      offset: const Offset(0, 12),
+    ),
+    ...level2,
+  ];
 }
 
 /// Reusable depth, lighting and border layers for glass surfaces.
@@ -489,9 +496,13 @@ class AppTheme {
       primaryColor: AppColors.cyanAccent,
       textTheme: textTheme,
       iconTheme: const IconThemeData(color: AppColors.textSecondary, size: 22),
-      splashColor: Colors.white.withValues(alpha: 0.05),
+      // No Material ink ripple: custom controls answer with a soft pressed
+      // fill and the shared tactile squish instead.
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       hoverColor: Colors.white.withValues(alpha: 0.04),
+      focusColor: Colors.white.withValues(alpha: 0.06),
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       appBarTheme: AppBarTheme(
@@ -566,28 +577,57 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.cyanAccent,
-          minimumSize: const Size(48, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.chipRadius,
+        style:
+            TextButton.styleFrom(
+              foregroundColor: AppColors.cyanAccent,
+              minimumSize: const Size(48, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.chipRadius,
+              ),
+              textStyle: textTheme.labelLarge?.copyWith(
+                fontSize: 13,
+                letterSpacing: 0.1,
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith<Color?>(
+                (Set<WidgetState> states) =>
+                    states.contains(WidgetState.pressed)
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : null,
+              ),
+            ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          iconSize: const WidgetStatePropertyAll(20),
+          foregroundColor: const WidgetStatePropertyAll(AppColors.textPrimary),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(
+            RoundedRectangleBorder(borderRadius: AppRadii.chipRadius),
           ),
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontSize: 13,
-            letterSpacing: 0.1,
+          // Soft pressed fill instead of an ink ripple.
+          overlayColor: WidgetStateProperty.resolveWith<Color?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.pressed)
+                ? Colors.white.withValues(alpha: 0.08)
+                : null,
           ),
         ),
       ),
-      iconButtonTheme: const IconButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(44, 44)),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          iconSize: WidgetStatePropertyAll(20),
-          foregroundColor: WidgetStatePropertyAll(AppColors.textPrimary),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(borderRadius: AppRadii.chipRadius),
-          ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.chip),
+          side: const BorderSide(color: AppColors.glassBorder),
+        ),
+        textStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.textPrimary,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
       inputDecorationTheme: inputDecorationTheme,

@@ -24,10 +24,7 @@ class ShareCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF16223B),
-            Color(0xFF070B14),
-          ],
+          colors: [Color(0xFF16223B), Color(0xFF070B14)],
         ),
         boxShadow: [
           BoxShadow(
@@ -107,7 +104,7 @@ class ShareCard extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.cyanAccent,
                     fontWeight: FontWeight.w700,
-                    fontSize: 10,
+                    fontSize: 10.5,
                     letterSpacing: 1.6,
                   ),
                 ),
@@ -124,8 +121,10 @@ class ShareCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(8),
@@ -157,7 +156,7 @@ class ShareCard extends StatelessWidget {
                             style: TextStyle(
                               color: AppColors.textMuted,
                               fontWeight: FontWeight.w600,
-                              fontSize: 10,
+                              fontSize: 10.5,
                               letterSpacing: 1.2,
                             ),
                           ),
@@ -206,16 +205,14 @@ class ShareCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.cyanAccent.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(
-          color: AppColors.cyanAccent.withValues(alpha: 0.26),
-        ),
+        border: Border.all(color: AppColors.cyanAccent.withValues(alpha: 0.26)),
       ),
       child: Text(
         text,
         style: const TextStyle(
           color: AppColors.cyanAccent,
           fontWeight: FontWeight.w700,
-          fontSize: 10,
+          fontSize: 10.5,
           letterSpacing: 1.0,
         ),
       ),
@@ -231,7 +228,7 @@ class ShareCard extends StatelessWidget {
           style: const TextStyle(
             color: AppColors.textMuted,
             fontWeight: FontWeight.w600,
-            fontSize: 10,
+            fontSize: 10.5,
             letterSpacing: 1.2,
           ),
         ),

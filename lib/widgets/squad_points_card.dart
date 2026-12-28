@@ -24,11 +24,7 @@ class SquadPointsCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF3FD9CB),
-            Color(0xFF17A8A6),
-            Color(0xFF0A6E78),
-          ],
+          colors: [Color(0xFF3FD9CB), Color(0xFF17A8A6), Color(0xFF0A6E78)],
           stops: [0.0, 0.52, 1.0],
         ),
         boxShadow: [
@@ -96,8 +92,9 @@ class SquadPointsCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelMedium?.copyWith(
-                            color:
-                                const Color(0xFF022B2E).withValues(alpha: 0.78),
+                            color: const Color(
+                              0xFF022B2E,
+                            ).withValues(alpha: 0.78),
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.8,
@@ -166,8 +163,9 @@ class SquadPointsCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.26),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadii.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
                               border: Border.all(
                                 color: Colors.white.withValues(alpha: 0.38),
                                 width: 0.9,
@@ -214,8 +212,9 @@ class SquadPointsCard extends StatelessWidget {
                             vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF04282C).withValues(alpha: 0.78),
+                            color: const Color(
+                              0xFF04282C,
+                            ).withValues(alpha: 0.78),
                             borderRadius: BorderRadius.circular(AppRadii.chip),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.10),

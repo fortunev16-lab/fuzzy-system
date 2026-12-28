@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import 'tactile.dart';
 
 /// One destination in the mosaic bottom navigation.
 class MosaicNavDestination {
@@ -46,14 +47,14 @@ class MosaicBottomNav extends StatelessWidget {
     this.dense = false,
   });
 
-  static const Color _inactiveColor = Color(0xFF8E9DB2);
+  static const Color _inactiveColor = AppColors.textMuted;
   static const Color _mintRim = Color(0xFF6EE7CE);
   static const Duration _capsuleMotion = Duration(milliseconds: 360);
   static const Duration _iconMotion = Duration(milliseconds: 280);
-  static const Curve _iconCurve = Curves.easeOutCubic;
+  static const Curve _iconCurve = Curves.easeOutBack;
 
   void _handleTap(int index) {
-    if (index == currentIndex) return;
+    // Reselect also answers with a tick: the page scrolls back to the top.
     HapticFeedback.lightImpact();
     onSelect(index);
   }
@@ -72,9 +73,7 @@ class MosaicBottomNav extends StatelessWidget {
       top: false,
       minimum: EdgeInsets.only(bottom: dense ? 4 : 8),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: dense ? 72 : AppSpacing.md,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: dense ? 72 : AppSpacing.md),
         child: SizedBox(
           height: dockHeight,
           child: LayoutBuilder(
@@ -83,8 +82,9 @@ class MosaicBottomNav extends StatelessWidget {
               final double slotWidth = width / count;
               final double capsuleWidth = slotWidth - inset * 2;
               final double capsuleLeft = currentIndex * slotWidth + inset;
-              const BorderRadius dockRadius =
-                  BorderRadius.all(Radius.circular(cornerRadius));
+              const BorderRadius dockRadius = BorderRadius.all(
+                Radius.circular(cornerRadius),
+              );
 
               return DecoratedBox(
                 decoration: BoxDecoration(
@@ -118,10 +118,12 @@ class MosaicBottomNav extends StatelessWidget {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  const Color(0xFF16233A)
-                                      .withValues(alpha: 0.80),
-                                  const Color(0xFF0B1322)
-                                      .withValues(alpha: 0.86),
+                                  const Color(
+                                    0xFF16233A,
+                                  ).withValues(alpha: 0.80),
+                                  const Color(
+                                    0xFF0B1322,
+                                  ).withValues(alpha: 0.86),
                                 ],
                               ),
                             ),
@@ -141,8 +143,9 @@ class MosaicBottomNav extends StatelessWidget {
                         const Positioned.fill(
                           child: IgnorePointer(
                             child: DecoratedBox(
-                              decoration:
-                                  BoxDecoration(gradient: AppDepth.topSheen),
+                              decoration: BoxDecoration(
+                                gradient: AppDepth.topSheen,
+                              ),
                             ),
                           ),
                         ),
@@ -197,8 +200,9 @@ class MosaicBottomNav extends StatelessWidget {
                               decoration: BoxDecoration(
                                 borderRadius: dockRadius,
                                 border: Border.all(
-                                  color: AppColors.cyanAccent
-                                      .withValues(alpha: 0.32),
+                                  color: AppColors.cyanAccent.withValues(
+                                    alpha: 0.32,
+                                  ),
                                   width: 1,
                                 ),
                               ),
@@ -228,82 +232,77 @@ class _ActiveCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     const BorderRadius radius = BorderRadius.all(Radius.circular(19));
 
+    // One blur only: the dock behind already blurs the page. The capsule
+    // keeps its glass gradient, sheen, tiles and rim without a second blur.
     return ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.0, 0.5, 1.0],
-              colors: [
-                Color(0x3D2DD4E8),
-                Color(0x2616B8A6),
-                Color(0x146EE7CE),
-              ],
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: radius,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            stops: [0.0, 0.5, 1.0],
+            colors: [Color(0x3D2DD4E8), Color(0x2616B8A6), Color(0x146EE7CE)],
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Soft diagonal glass sheen.
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment(-1.0, -1.0),
+                  end: Alignment(1.0, 1.0),
+                  stops: [0.0, 0.36, 0.58, 1.0],
+                  colors: [
+                    Color(0x2EFFFFFF),
+                    Color(0x0AFFFFFF),
+                    Color(0x0DFFFFFF),
+                    Color(0x14FFFFFF),
+                  ],
+                ),
+              ),
             ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Soft diagonal glass sheen.
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment(-1.0, -1.0),
-                    end: Alignment(1.0, 1.0),
-                    stops: [0.0, 0.36, 0.58, 1.0],
-                    colors: [
-                      Color(0x2EFFFFFF),
-                      Color(0x0AFFFFFF),
-                      Color(0x0DFFFFFF),
-                      Color(0x14FFFFFF),
-                    ],
-                  ),
-                ),
-              ),
 
-              // Tiny inset mosaic accent tiles.
-              Positioned(
-                right: dense ? 6 : 9,
-                top: dense ? 5 : 7,
-                child: Transform.rotate(
-                  angle: 0.22,
-                  child: _InsetAccentTile(
-                    size: dense ? 13 : 17,
-                    tint: AppColors.cyanAccent,
-                  ),
+            // Tiny inset mosaic accent tiles.
+            Positioned(
+              right: dense ? 6 : 9,
+              top: dense ? 5 : 7,
+              child: Transform.rotate(
+                angle: 0.22,
+                child: _InsetAccentTile(
+                  size: dense ? 13 : 17,
+                  tint: AppColors.cyanAccent,
                 ),
               ),
-              Positioned(
-                left: dense ? 6 : 8,
-                bottom: dense ? 5 : 8,
-                child: Transform.rotate(
-                  angle: -0.16,
-                  child: _InsetAccentTile(
-                    size: dense ? 10 : 13,
-                    tint: AppColors.mintAccent,
-                  ),
+            ),
+            Positioned(
+              left: dense ? 6 : 8,
+              bottom: dense ? 5 : 8,
+              child: Transform.rotate(
+                angle: -0.16,
+                child: _InsetAccentTile(
+                  size: dense ? 10 : 13,
+                  tint: AppColors.mintAccent,
                 ),
               ),
+            ),
 
-              // Mint-cyan 1px rim.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.fromBorderSide(
-                    BorderSide(
-                      color: MosaicBottomNav._mintRim.withValues(alpha: 0.70),
-                      width: 1,
-                    ),
+            // Mint-cyan 1px rim.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.fromBorderSide(
+                  BorderSide(
+                    color: MosaicBottomNav._mintRim.withValues(alpha: 0.70),
+                    width: 1,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -327,10 +326,7 @@ class _InsetAccentTile extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            tint.withValues(alpha: 0.26),
-            tint.withValues(alpha: 0.05),
-          ],
+          colors: [tint.withValues(alpha: 0.26), tint.withValues(alpha: 0.05)],
         ),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.26),
@@ -362,64 +358,61 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color =
-        isActive ? AppColors.cyanAccent : MosaicBottomNav._inactiveColor;
+    final Color color = isActive
+        ? AppColors.cyanAccent
+        : MosaicBottomNav._inactiveColor;
 
-    return Semantics(
+    return TactilePressable(
+      onTap: onTap,
+      haptic: false,
+      spec: TactileSpec.subtle,
+      semanticLabel: destination.label,
       selected: isActive,
-      button: true,
-      label: destination.label,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: dense ? 44 : 56, minWidth: 44),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedScale(
-                  scale: isActive ? 1.08 : 1.0,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: dense ? 44 : 56, minWidth: 44),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: isActive ? 1.08 : 1.0,
+                duration: iconMotion,
+                curve: iconCurve,
+                child: AnimatedContainer(
                   duration: iconMotion,
                   curve: iconCurve,
-                  child: AnimatedContainer(
-                    duration: iconMotion,
-                    curve: iconCurve,
-                    transform: Matrix4.translationValues(
-                      0,
-                      isActive ? -1.5 : 0.0,
-                      0,
-                    ),
-                    child: Icon(
-                      isActive ? destination.activeIcon : destination.icon,
-                      color: color,
-                      size: dense ? 19 : 22,
-                    ),
+                  transform: Matrix4.translationValues(
+                    0,
+                    isActive ? -1.5 : 0.0,
+                    0,
+                  ),
+                  child: Icon(
+                    isActive ? destination.activeIcon : destination.icon,
+                    color: color,
+                    size: dense ? 19 : 22,
                   ),
                 ),
-                SizedBox(height: dense ? 1 : 3),
-                AnimatedDefaultTextStyle(
-                  duration: iconMotion,
-                  curve: iconCurve,
-                  style: TextStyle(
-                    fontFamily: AppFonts.body,
-                    color: isActive ? Colors.white : MosaicBottomNav._inactiveColor,
-                    fontSize: dense ? 9.5 : 11,
-                    height: 1.1,
-                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                    letterSpacing: 0.1,
-                    decoration: TextDecoration.none,
-                  ),
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    softWrap: false,
-                  ),
+              ),
+              SizedBox(height: dense ? 1 : 3),
+              AnimatedDefaultTextStyle(
+                duration: iconMotion,
+                curve: iconCurve,
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
+                  color: isActive
+                      ? Colors.white
+                      : MosaicBottomNav._inactiveColor,
+                  fontSize: dense ? 10.5 : 11,
+                  height: 1.1,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  letterSpacing: 0.1,
+                  decoration: TextDecoration.none,
                 ),
-              ],
-            ),
+                child: Text(destination.label, maxLines: 1, softWrap: false),
+              ),
+            ],
           ),
         ),
       ),
@@ -448,10 +441,7 @@ class _DockMosaicPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
     final double scale = dense ? 0.85 : 1.0;
-    const List<Color> tints = [
-      AppColors.cyanAccent,
-      AppColors.tealSoft,
-    ];
+    const List<Color> tints = [AppColors.cyanAccent, AppColors.tealSoft];
 
     for (int i = 0; i < _tiles.length; i++) {
       final List<double> d = _tiles[i];

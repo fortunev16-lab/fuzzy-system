@@ -33,15 +33,14 @@ class WindowsPulseService {
       }
 
       // Start the process detached so it stays alive if the app window is closed
-      _pulseProcess = await Process.start(
-        exePath,
-        ['-api-key=$apiKey', '-device-name=NetPulse_Win'],
-        mode: ProcessStartMode.detachedWithStdio,
-      );
+      _pulseProcess = await Process.start(exePath, [
+        '-api-key=$apiKey',
+        '-device-name=NetPulse_Win',
+      ], mode: ProcessStartMode.detachedWithStdio);
 
       _isActive = true;
       _monitorProcess();
-      
+
       debugPrint('Windows Pulse: Engine Initialized');
       return true;
     } catch (e) {
@@ -53,7 +52,9 @@ class WindowsPulseService {
   void _monitorProcess() {
     _pulseProcess?.exitCode.then((code) {
       if (_isActive) {
-        debugPrint('Windows Pulse: Process exited unexpectedly with code $code');
+        debugPrint(
+          'Windows Pulse: Process exited unexpectedly with code $code',
+        );
         _isActive = false;
         // Logic: Usually code 1 or specific error codes from Pawns mean IP busy
         _triggerBackoff("Network busy or connection rejected.");
@@ -69,7 +70,9 @@ class WindowsPulseService {
     // Schedule retry in 15 minutes
     _backoffTimer = Timer(const Duration(minutes: 15), () {
       _isBackoffActive = false;
-      debugPrint('Windows Pulse: Backoff expired. Ready for manual/auto restart.');
+      debugPrint(
+        'Windows Pulse: Backoff expired. Ready for manual/auto restart.',
+      );
     });
   }
 
@@ -87,16 +90,31 @@ class WindowsPulseService {
   /// Sets the app to run automatically when Windows starts
   Future<void> setRunOnStartup(bool enabled) async {
     final executablePath = Platform.resolvedExecutable;
-    final lpSubKey = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'.toNativeUtf16();
+    final lpSubKey = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+        .toNativeUtf16();
     final lpValueName = appName.toNativeUtf16();
     final lpData = executablePath.toNativeUtf16();
 
     final phkResult = calloc<HKEY>();
-    
+
     try {
-      if (RegOpenKeyEx(HKEY_CURRENT_USER, lpSubKey, 0, KEY_SET_VALUE, phkResult) == ERROR_SUCCESS) {
+      if (RegOpenKeyEx(
+            HKEY_CURRENT_USER,
+            lpSubKey,
+            0,
+            KEY_SET_VALUE,
+            phkResult,
+          ) ==
+          ERROR_SUCCESS) {
         if (enabled) {
-          RegSetValueEx(phkResult.value, lpValueName, 0, REG_SZ, lpData.cast<Uint8>(), lpData.length * 2 + 2);
+          RegSetValueEx(
+            phkResult.value,
+            lpValueName,
+            0,
+            REG_SZ,
+            lpData.cast<Uint8>(),
+            lpData.length * 2 + 2,
+          );
           debugPrint('Windows: Startup enabled');
         } else {
           RegDeleteValue(phkResult.value, lpValueName);

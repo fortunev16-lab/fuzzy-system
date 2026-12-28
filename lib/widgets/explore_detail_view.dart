@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,15 +6,19 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/explore_promo.dart';
+import '../services/explore_engagement_service.dart';
+import '../services/quest_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/url_utils.dart';
+import 'builder_feedback_section.dart';
 import 'explore_comments_section.dart';
 import 'explore_morph.dart';
 import 'explore_rating_section.dart';
 import 'explore_visuals.dart';
 import 'mosaic_tile.dart';
 import 'squad_button.dart';
+import 'squad_sheet.dart';
 
 /// Full-screen Explore spotlight detail.
 ///
@@ -46,41 +51,35 @@ class ExploreDetailView extends StatefulWidget {
 }
 
 class _ExploreDetailViewState extends State<ExploreDetailView> {
-  final FocusNode _commentFocus = FocusNode();
-  late bool _isLiked;
-  late int _likesCount;
-
+  final ScrollController _scrollController = ScrollController();
   ExplorePromo get _promo => widget.source.promo;
 
   @override
   void initState() {
     super.initState();
-    _isLiked = false;
-    // Same starting count as the previous spotlight card.
-    _likesCount = 100 + (_promo.title.hashCode.abs() % 200);
+    unawaited(QuestService.instance.noteEvent('explore'));
   }
 
   @override
   void dispose() {
-    _commentFocus.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _toggleLike() {
-    setState(() {
-      _isLiked = !_isLiked;
-      if (_isLiked) {
-        _likesCount++;
-      } else {
-        _likesCount--;
-      }
-    });
+  void _openComments() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    showSquadSheet<void>(
+      context: context,
+      builder: (_) => _CommentsSheet(promoId: _promo.id),
+    );
   }
 
   Future<void> _shareFeature() async {
-    final String msg =
-        "Check out ${_promo.title} on My Squad! 🚀\n${_promo.link}";
-    await Share.share(msg);
+    final String msg = "Check out ${_promo.title} on My Squad!\n${_promo.link}";
+    final ShareResult result = await Share.share(msg);
+    // Only count the share quest when the member really shared something.
+    if (result.status == ShareResultStatus.dismissed) return;
+    unawaited(QuestService.instance.noteEvent('share'));
   }
 
   Future<void> _launchAd() async {
@@ -106,17 +105,18 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
   String _subtitle() {
     if (_promo.isPromote) return 'Promote your project';
     final String category = _promo.category.trim();
-    if (category.isEmpty) return 'Spotlight';
-    return '${category[0].toUpperCase()}${category.substring(1)} spotlight';
+    if (category.isEmpty) return 'Listing';
+    return '${category[0].toUpperCase()}${category.substring(1)} listing';
   }
 
   @override
   Widget build(BuildContext context) {
     final ExplorePromo promo = _promo;
-    final ExploreDetailMetrics metrics =
-        ExploreDetailMetrics.of(context, promo.title);
-    final ExploreCategoryStyle style =
-        ExploreCategoryStyle.of(promo.category);
+    final ExploreDetailMetrics metrics = ExploreDetailMetrics.of(
+      context,
+      promo.title,
+    );
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -137,78 +137,81 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                 child: _Reveal(
                   animation: widget.revealAnimation,
                   reduceMotion: widget.reduceMotion,
-                  child: CustomScrollView(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          metrics.contentLeft,
-                          metrics.titleGap,
-                          metrics.contentLeft,
-                          0,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ValueListenableBuilder<bool>(
-                                valueListenable: widget.settled,
-                                builder: (
-                                  BuildContext context,
-                                  bool show,
-                                  Widget? child,
-                                ) {
-                                  return Opacity(
-                                    opacity: show ? 1 : 0,
-                                    child: child,
-                                  );
-                                },
-                                child: Text(
-                                  promo.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ExploreDetailMetrics.titleTextStyle,
-                                ),
-                              ),
-                              if (promo.description.trim().isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  promo.description,
-                                  style: const TextStyle(
-                                    fontFamily: AppFonts.body,
-                                    color: AppColors.textSecondary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.5,
+                  child: Scrollbar(
+                    controller: _scrollController,
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            metrics.contentLeft,
+                            metrics.titleGap,
+                            metrics.contentLeft,
+                            MediaQuery.viewPaddingOf(context).bottom + 20,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: widget.settled,
+                                  builder: (
+                                    BuildContext context,
+                                    bool show,
+                                    Widget? child,
+                                  ) {
+                                    return Opacity(
+                                      opacity: show ? 1 : 0,
+                                      child: child,
+                                    );
+                                  },
+                                  child: Text(
+                                    promo.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ExploreDetailMetrics.titleTextStyle,
                                   ),
                                 ),
+                                if (promo.description.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    promo.description,
+                                    style: const TextStyle(
+                                      fontFamily: AppFonts.body,
+                                      color: AppColors.textSecondary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.55,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 16),
+                                ExploreRatingSection(promoId: promo.id),
+                                const SizedBox(height: 10),
+                                BuilderFeedbackSection(
+                                  promoId: promo.id,
+                                  promoTitle: promo.title,
+                                  ownerUid: promo.ownerUid,
+                                ),
+                                const SizedBox(height: 14),
+                                _buildCta(),
+                                const SizedBox(height: 10),
+                                _buildActionsRow(context),
+                                const SizedBox(height: 12),
                               ],
-                              const SizedBox(height: 14),
-                              ExploreRatingSection(promoId: promo.id),
-                              const SizedBox(height: 14),
-                              _buildActionsRow(context),
-                              const SizedBox(height: 12),
-                              _buildCta(),
-                              const SizedBox(height: 20),
-                              ExploreCommentsList(promoId: promo.id),
-                              const SizedBox(height: 8),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              ExploreCommentComposer(
-                promoId: promo.id,
-                focusNode: _commentFocus,
-                horizontalPadding: metrics.contentLeft,
               ),
             ],
           ),
@@ -297,12 +300,6 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                             tooltip: 'Back',
                             onTap: () => Navigator.of(context).maybePop(),
                           ),
-                          const Spacer(),
-                          ExploreGlassIconButton(
-                            icon: Icons.ios_share_rounded,
-                            tooltip: 'Share spotlight',
-                            onTap: _shareFeature,
-                          ),
                         ],
                       ),
                     ),
@@ -327,11 +324,13 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                             ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.46),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadii.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
                               border: Border.all(
-                                color: AppColors.cyanAccent
-                                    .withValues(alpha: 0.55),
+                                color: AppColors.cyanAccent.withValues(
+                                  alpha: 0.55,
+                                ),
                               ),
                             ),
                             child: Text(
@@ -341,7 +340,7 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                               style: const TextStyle(
                                 fontFamily: AppFonts.body,
                                 color: AppColors.cyanAccent,
-                                fontSize: 9,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.1,
                               ),
@@ -378,26 +377,7 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
     return Row(
       children: [
         Expanded(
-          child: _ActionTile(
-            icon: _isLiked
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
-            iconColor:
-                _isLiked ? AppColors.danger : AppColors.textSecondary,
-            label: '$_likesCount',
-            semanticLabel: _isLiked ? 'Unlike' : 'Like',
-            onTap: _toggleLike,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _ActionTile(
-            icon: Icons.chat_bubble_outline_rounded,
-            iconColor: AppColors.textSecondary,
-            label: 'Comment',
-            semanticLabel: 'Write a comment',
-            onTap: () => _commentFocus.requestFocus(),
-          ),
+          child: _CommentsActionTile(promoId: _promo.id, onTap: _openComments),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -405,7 +385,7 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
             icon: Icons.ios_share_rounded,
             iconColor: AppColors.textSecondary,
             label: 'Share',
-            semanticLabel: 'Share spotlight',
+            semanticLabel: 'Share listing',
             onTap: _shareFeature,
           ),
         ),
@@ -416,10 +396,151 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
   Widget _buildCta() {
     final bool hasLink = _promo.link.trim().isNotEmpty;
     return SquadPrimaryButton(
-      label: 'Explore feature',
+      label: 'Open link',
       trailingIcon: Icons.arrow_outward_rounded,
       height: 48,
       onPressed: hasLink ? _launchAd : null,
+    );
+  }
+}
+
+/// Comment action that shows the live comment count and opens the comments
+/// sheet. The composer lives inside the sheet, not over the detail page.
+class _CommentsActionTile extends StatelessWidget {
+  final String promoId;
+  final VoidCallback onTap;
+
+  const _CommentsActionTile({required this.promoId, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<ExploreComment>>(
+      stream: ExploreEngagementService.instance.commentsStream(promoId),
+      builder: (context, snapshot) {
+        final int count = snapshot.data?.length ?? 0;
+        return _ActionTile(
+          icon: Icons.chat_bubble_outline_rounded,
+          iconColor: AppColors.textSecondary,
+          label: count > 0 ? 'Comments ($count)' : 'Comments',
+          semanticLabel: count > 0 ? 'Open $count comments' : 'Open comments',
+          onTap: onTap,
+        );
+      },
+    );
+  }
+}
+
+class _CommentsSheet extends StatefulWidget {
+  final String promoId;
+
+  const _CommentsSheet({required this.promoId});
+
+  @override
+  State<_CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends State<_CommentsSheet> {
+  final FocusNode _focusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final double sheetHeight = MediaQuery.sizeOf(context).height * 0.86;
+    final BorderRadius radius = const BorderRadius.vertical(
+      top: Radius.circular(AppRadii.sheet),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: SizedBox(
+            height: sheetHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.deepNavy,
+                borderRadius: radius,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 6, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: StreamBuilder<List<ExploreComment>>(
+                              stream: ExploreEngagementService.instance
+                                  .commentsStream(widget.promoId),
+                              builder: (context, snapshot) {
+                                final int count = snapshot.data?.length ?? 0;
+                                return Text(
+                                  count > 0 ? 'Comments ($count)' : 'Comments',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(fontSize: 18),
+                                );
+                              },
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close comments',
+                            onPressed: () => Navigator.of(context).maybePop(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: AppColors.textSecondary,
+                              size: 22,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Scrollbar(
+                        controller: _scrollController,
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          physics: const BouncingScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: ExploreCommentsList(promoId: widget.promoId),
+                        ),
+                      ),
+                    ),
+                    ExploreCommentComposer(
+                      promoId: widget.promoId,
+                      focusNode: _focusNode,
+                      horizontalPadding: 16,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -441,7 +562,6 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool reduce = AppMotion.reduceMotion(context);
     return MosaicTile(
       onTap: onTap,
       semanticLabel: semanticLabel,
@@ -454,40 +574,26 @@ class _ActionTile extends StatelessWidget {
       accent: AppColors.cyanAccent,
       child: Center(
         child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedSwitcher(
-                  duration: reduce ? Duration.zero : AppMotion.fast,
-                  transitionBuilder: (
-                    Widget child,
-                    Animation<double> animation,
-                  ) {
-                    return ScaleTransition(scale: animation, child: child);
-                  },
-                  child: Icon(
-                    icon,
-                    key: ValueKey<IconData>(icon),
-                    color: iconColor,
-                    size: 18,
-                  ),
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: iconColor, size: 18),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: AppFonts.body,
+                  color: AppColors.textPrimary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.body,
-                    color: AppColors.textPrimary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
       ),
     );
   }
@@ -517,8 +623,7 @@ class _Reveal extends StatelessWidget {
         final double raw = anim.value.clamp(0.0, 1.0);
         if (raw >= 1.0) return child!;
         const double start = 0.20;
-        final double progress =
-            ((raw - start) / (1.0 - start)).clamp(0.0, 1.0);
+        final double progress = ((raw - start) / (1.0 - start)).clamp(0.0, 1.0);
         final double eased = Curves.easeOutCubic.transform(progress);
         return Opacity(
           opacity: eased,

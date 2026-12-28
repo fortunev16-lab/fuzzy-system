@@ -280,8 +280,9 @@ class PremiumGradientCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: radius,
                       border: Border.all(
-                        color: palette.borderColor
-                            .withValues(alpha: borderOpacity),
+                        color: palette.borderColor.withValues(
+                          alpha: borderOpacity,
+                        ),
                         width: 1.0,
                       ),
                     ),
@@ -413,10 +414,7 @@ class _AmbientRadialPainter extends CustomPainter {
       ..shader = RadialGradient(
         center: const Alignment(-0.85, 0.9),
         radius: 0.75,
-        colors: [
-          accentColor.withValues(alpha: 0.16),
-          Colors.transparent,
-        ],
+        colors: [accentColor.withValues(alpha: 0.16), Colors.transparent],
       ).createShader(rect);
     canvas.drawRect(rect, paint2);
   }
@@ -434,10 +432,7 @@ class _FluidWavePainter extends CustomPainter {
   final CardGradientPalette palette;
   final int variant;
 
-  _FluidWavePainter({
-    required this.palette,
-    required this.variant,
-  });
+  _FluidWavePainter({required this.palette, required this.variant});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -450,7 +445,13 @@ class _FluidWavePainter extends CustomPainter {
       case 0:
         wave.moveTo(w * 0.25, 0);
         wave.cubicTo(
-            w * 0.72, h * 0.32, w * 0.42, h * 0.78, w * 1.06, h * 0.84);
+          w * 0.72,
+          h * 0.32,
+          w * 0.42,
+          h * 0.78,
+          w * 1.06,
+          h * 0.84,
+        );
         wave.lineTo(w, 0);
         break;
       case 1:

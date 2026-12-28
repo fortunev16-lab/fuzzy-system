@@ -46,15 +46,16 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     'App',
     'Project',
     'Shop',
-    'Social'
+    'Social',
   ];
 
   @override
   void initState() {
     super.initState();
     _selectedRank = widget.initialRank;
-    _spotlightSub =
-        PulseAnalyticsService().getTop3SpotlightsStream().listen((event) {
+    _spotlightSub = PulseAnalyticsService().getTop3SpotlightsStream().listen((
+      event,
+    ) {
       final Set<int> occupied = {};
       final raw = event.snapshot.value;
       if (raw is Map) {
@@ -125,24 +126,24 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   /// never written to Firebase.
   Future<String?> _uploadToCloudinary(XFile file) async {
     try {
-      final Uri uri =
-          Uri.parse('https://api.cloudinary.com/v1_1/dmqceqtbw/image/upload');
+      final Uri uri = Uri.parse(
+        'https://api.cloudinary.com/v1_1/dmqceqtbw/image/upload',
+      );
       final request = http.MultipartRequest('POST', uri)
         ..fields['upload_preset'] = 'squad_wallpapers'
         ..files.add(await http.MultipartFile.fromPath('file', file.path));
 
-      final streamedResponse =
-          await request.send().timeout(const Duration(seconds: 15));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 15),
+      );
       if (streamedResponse.statusCode != 200) return null;
 
-      final respStr = await streamedResponse.stream
-          .bytesToString()
-          .timeout(const Duration(seconds: 10));
+      final respStr = await streamedResponse.stream.bytesToString().timeout(
+        const Duration(seconds: 10),
+      );
       final Map<String, dynamic> data = json.decode(respStr);
       final String? url = data['secure_url'] as String?;
-      if (url != null &&
-          url.startsWith('https://') &&
-          url.length < 500) {
+      if (url != null && url.startsWith('https://') && url.length < 500) {
         return url;
       }
       return null;
@@ -157,19 +158,25 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       return;
     }
     if (_occupiedRanks.contains(_selectedRank)) {
-      setState(() => _errorMessage =
-          "Spot #$_selectedRank is currently occupied. Please choose an open spot!");
+      setState(
+        () => _errorMessage =
+            "Spot #$_selectedRank is currently occupied. Please choose an open spot!",
+      );
       return;
     }
     final String contact = _contactController.text.trim();
     if (contact.isEmpty) {
-      setState(() => _errorMessage =
-          "Please add an email or phone so we can reach you about payment!");
+      setState(
+        () => _errorMessage =
+            "Please add an email or phone so we can reach you about payment!",
+      );
       return;
     }
     if (contact.length > 120) {
-      setState(() => _errorMessage =
-          "Contact is too long. Keep it under 120 characters.");
+      setState(
+        () => _errorMessage =
+            "Contact is too long. Keep it under 120 characters.",
+      );
       return;
     }
 
@@ -191,8 +198,11 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         ),
         title: const Row(
           children: [
-            Icon(Icons.hourglass_top_rounded,
-                color: AppColors.goldAccent, size: 22),
+            Icon(
+              Icons.hourglass_top_rounded,
+              color: AppColors.goldAccent,
+              size: 22,
+            ),
             SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -324,7 +334,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       final String link = formatWebsiteUrl(_linkController.text);
 
       // Strict safeguard: NEVER put base64 or long data strings into the email body
-      final bool isCleanWebUrl = (uploadedUrl.startsWith('http://') ||
+      final bool isCleanWebUrl =
+          (uploadedUrl.startsWith('http://') ||
               uploadedUrl.startsWith('https://')) &&
           uploadedUrl.length < 300;
       final String emailImageLine = isCleanWebUrl
@@ -335,7 +346,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         recipient: 'my.squad.global@gmail.com',
         subject:
             "Spotlight Booking Spot #$_selectedRank ($_currentPrice) - $title",
-        body: "Hey My Squad Team!\n\n"
+        body:
+            "Hey My Squad Team!\n\n"
             "I want to book Spotlight Spot #$_selectedRank ($_currentPrice) for my project.\n\n"
             "Project Title: $title\n"
             "Category: $_selectedCategory\n"
@@ -375,8 +387,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         projectCategory: _selectedCategory,
         imageUrl: uploadedUrl,
         linkUrl: link,
-        shoutout:
-            shoutout.isNotEmpty ? shoutout : "Featured on My Squad Spotlight",
+        shoutout: shoutout.isNotEmpty
+            ? shoutout
+            : "Featured on My Squad Spotlight",
         linkType: _selectedLinkType,
         contact: contact,
       );
@@ -409,8 +422,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     final PremiumCardCategory category = _selectedRank == 1
         ? PremiumCardCategory.shop
         : (_selectedRank == 2
-            ? PremiumCardCategory.gaming
-            : PremiumCardCategory.spotlightTeal);
+              ? PremiumCardCategory.gaming
+              : PremiumCardCategory.spotlightTeal);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -461,20 +474,19 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                           const SizedBox(height: AppSpacing.sm),
                           Text(
                             "Feature in spotlight",
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(fontSize: 20),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.headlineSmall?.copyWith(fontSize: 20),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             "Feature your song, app, or project globally for 24 hours!",
                             textAlign: TextAlign.center,
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 12.5,
-                                    ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12.5,
+                                ),
                           ),
                         ],
                       ),
@@ -485,7 +497,8 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                     Row(
                       children: [
                         Expanded(
-                            child: _buildTierChip(1, "SPOT #1", "100 KES")),
+                          child: _buildTierChip(1, "SPOT #1", "100 KES"),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(child: _buildTierChip(2, "SPOT #2", "50 KES")),
                         const SizedBox(width: 8),
@@ -505,8 +518,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                         color: AppColors.textPrimary,
                         fontSize: 14,
                       ),
-                      decoration:
-                          _inputDecoration("e.g. PULSE Afrobeat Single"),
+                      decoration: _inputDecoration(
+                        "e.g. PULSE Afrobeat Single",
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     _buildLabel("CATEGORY"),
@@ -516,8 +530,10 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                       decoration: BoxDecoration(
                         color: AppColors.navySurface.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(AppRadii.chip),
-                        border:
-                            Border.all(color: AppColors.borderSubtle, width: 1),
+                        border: Border.all(
+                          color: AppColors.borderSubtle,
+                          width: 1,
+                        ),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
@@ -533,10 +549,12 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                             fontSize: 14,
                           ),
                           items: _categories
-                              .map((cat) => DropdownMenuItem(
-                                    value: cat,
-                                    child: Text(cat),
-                                  ))
+                              .map(
+                                (cat) => DropdownMenuItem(
+                                  value: cat,
+                                  child: Text(cat),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
                             if (val != null) {
@@ -634,7 +652,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                         fontSize: 14,
                       ),
                       keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.done,
+                      textInputAction: TextInputAction.next,
                       decoration: _inputDecoration("https://spotify.com/..."),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -645,6 +663,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                       autocorrect: false,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submitPaidSpotlightByEmail(),
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 14,
@@ -695,8 +714,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                       colors: _selectedRank == 1
                           ? const [Color(0xFFFFE0A3), Color(0xFFE79A2C)]
                           : null,
-                      onPressed:
-                          _isUploading ? null : _submitPaidSpotlightByEmail,
+                      onPressed: _isUploading
+                          ? null
+                          : _submitPaidSpotlightByEmail,
                     ),
                     const SizedBox(height: 4),
                     Center(
@@ -728,63 +748,63 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         ? const Color(0xFFF0B454)
         : (rank == 2 ? AppColors.skyAccent : AppColors.tealSoft);
 
-    return Semantics(
-      button: true,
+    return SquadPressable(
+      onTap: isOccupied
+          ? () => setState(
+              () => _errorMessage =
+                  "Spot #$rank is currently occupied. Pick an open spot!",
+            )
+          : () => setState(() {
+              _selectedRank = rank;
+              _errorMessage = null;
+            }),
+      pressedScale: 0.96,
+      semanticLabel: isOccupied ? '$label taken' : '$label $price',
       selected: isSelected,
-      label: isOccupied ? '$label taken' : '$label $price',
-      child: SquadPressable(
-        onTap: isOccupied
-            ? () => setState(() => _errorMessage =
-                "Spot #$rank is currently occupied. Pick an open spot!")
-            : () => setState(() {
-                  _selectedRank = rank;
-                  _errorMessage = null;
-                }),
-        pressedScale: 0.96,
-        child: AnimatedContainer(
-          duration: AppMotion.reduceMotion(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isOccupied
-                ? Colors.white.withValues(alpha: 0.04)
-                : (isSelected
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: AppMotion.reduceMotion(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: isOccupied
+              ? Colors.white.withValues(alpha: 0.04)
+              : (isSelected
                     ? color.withValues(alpha: 0.18)
                     : AppColors.navySurface.withValues(alpha: 0.65)),
-            borderRadius: BorderRadius.circular(AppRadii.chip),
-            border: Border.all(
-              color: isOccupied
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : (isSelected ? color : Colors.white.withValues(alpha: 0.12)),
-              width: isSelected ? 1.5 : 1,
+          borderRadius: BorderRadius.circular(AppRadii.chip),
+          border: Border.all(
+            color: isOccupied
+                ? Colors.white.withValues(alpha: 0.08)
+                : (isSelected ? color : Colors.white.withValues(alpha: 0.12)),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isOccupied
+                    ? AppColors.textMuted
+                    : (isSelected ? color : AppColors.textPrimary),
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
             ),
-          ),
-          child: Column(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: isOccupied
-                      ? AppColors.textMuted
-                      : (isSelected ? color : AppColors.textPrimary),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11.5,
-                ),
+            const SizedBox(height: 2),
+            Text(
+              isOccupied ? "TAKEN" : price,
+              style: TextStyle(
+                color: isOccupied
+                    ? AppColors.danger.withValues(alpha: 0.8)
+                    : (isSelected ? AppColors.textPrimary : color),
+                fontWeight: FontWeight.w600,
+                fontSize: 10.5,
               ),
-              const SizedBox(height: 2),
-              Text(
-                isOccupied ? "TAKEN" : price,
-                style: TextStyle(
-                  color: isOccupied
-                      ? AppColors.danger.withValues(alpha: 0.8)
-                      : (isSelected ? AppColors.textPrimary : color),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 10,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -805,10 +825,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(
-        color: AppColors.textMuted,
-        fontSize: 13,
-      ),
+      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
       filled: true,
       fillColor: AppColors.navySurface.withValues(alpha: 0.72),
       border: OutlineInputBorder(

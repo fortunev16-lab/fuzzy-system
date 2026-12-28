@@ -121,7 +121,7 @@ class ExploreTrendingCard extends StatelessWidget {
                               rating!.toStringAsFixed(1),
                               style: const TextStyle(
                                 color: AppColors.textPrimary,
-                                fontSize: 9.5,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -152,14 +152,14 @@ class ExploreTrendingCard extends StatelessWidget {
                     promo.isPromote
                         ? 'Promote your project'
                         : (promo.description.isEmpty
-                            ? '${styleName(promo.category)} spotlight'
+                            ? '${styleName(promo.category)} listing'
                             : promo.description),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppFonts.body,
                       color: AppColors.textSecondary,
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w500,
                       height: 1.3,
                     ),
@@ -175,7 +175,7 @@ class ExploreTrendingCard extends StatelessWidget {
 
   static String styleName(String category) {
     final String v = category.trim();
-    if (v.isEmpty) return 'Spotlight';
+    if (v.isEmpty) return 'Project';
     return v[0].toUpperCase() + v.substring(1);
   }
 
@@ -184,16 +184,13 @@ class ExploreTrendingCard extends StatelessWidget {
     final TextScaler ts = MediaQuery.textScalerOf(context);
     // Line boxes round up to whole pixels, so reserve the ceiling of each line.
     final double titleH = (ts.scale(12.5) * 1.25).ceilToDouble();
-    final double subH = (ts.scale(10.5) * 1.3).ceilToDouble();
+    final double subH = (ts.scale(11) * 1.3).ceilToDouble();
     return width + 18 + titleH + 3 + subH + 2;
   }
 }
 
-/// Category tile with live item count. Tapping it filters the page.
-///
-/// The icon, label and count are always centered vertically and horizontally
-/// inside the tile, with fixed icon size, gap and single-line ellipsis text,
-/// so every card balances at any width and text scale.
+/// Compact category chip with live item count. Tapping it filters the page.
+/// Chips are lighter to scan than large cards and fit more on small screens.
 class ExploreCategoryCard extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -212,92 +209,66 @@ class ExploreCategoryCard extends StatelessWidget {
     this.selected = false,
   });
 
-  static const double width = 104;
-  static const double _iconBox = 22;
-  static const double _iconGap = AppSpacing.xxs;
-  static const double _lineGap = 1;
-  static const double _verticalPad = AppSpacing.xs;
-  static const double _horizontalPad = AppSpacing.xs;
-
   static double heightFor(BuildContext context) {
     final TextScaler ts = MediaQuery.textScalerOf(context);
-    final double labelH = (ts.scale(11) * 1.25).ceilToDouble();
-    final double countH = (ts.scale(9) * 1.3).ceilToDouble();
-    final double content =
-        _iconBox + _iconGap + labelH + _lineGap + countH + _verticalPad * 2;
-    return content.clamp(58.0, 104.0);
+    final double textH = (ts.scale(13) * 1.25).ceilToDouble();
+    return (textH + 22).clamp(44.0, 58.0);
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: width,
       height: heightFor(context),
       child: MosaicTile(
-        padding: const EdgeInsets.symmetric(
-          horizontal: _horizontalPad,
-          vertical: _verticalPad,
-        ),
-        borderRadius: 14,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        borderRadius: AppRadii.pill,
         accent: accent,
         selected: selected,
         elevation: selected ? 2 : 1,
         rightSideOnly: true,
-        mosaicOpacity: 0.55,
+        mosaicOpacity: 0.4,
         onTap: onTap,
-        semanticLabel: '$label, $count ${count == 1 ? 'item' : 'items'}',
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: _iconBox,
-                height: _iconBox,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: selected ? 0.28 : 0.16),
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                    color: accent.withValues(alpha: selected ? 0.62 : 0.26),
-                  ),
-                ),
-                child: Icon(
-                  selected ? Icons.check_rounded : icon,
+        semanticLabel: '$label, $count ${count == 1 ? 'listing' : 'listings'}',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? Icons.check_rounded : icon,
+              color: accent,
+              size: 16,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: AppFonts.body,
+                color: AppColors.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: selected ? 0.26 : 0.12),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
                   color: accent,
-                  size: 13,
-                ),
-              ),
-              const SizedBox(height: _iconGap),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: AppFonts.body,
-                  color: AppColors.textPrimary,
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(height: _lineGap),
-              Text(
-                '$count ${count == 1 ? 'item' : 'items'}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: AppFonts.body,
-                  color: AppColors.textSecondary,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
-                  height: 1.3,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -325,7 +296,7 @@ class ExploreGridCard extends StatelessWidget {
   static const TextStyle titleStyle = TextStyle(
     fontFamily: AppFonts.body,
     color: AppColors.textPrimary,
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: FontWeight.w700,
     height: 1.3,
   );
@@ -333,9 +304,9 @@ class ExploreGridCard extends StatelessWidget {
   static double textBlockFor(BuildContext context) {
     final TextScaler ts = MediaQuery.textScalerOf(context);
     return 14 +
-        (ts.scale(13) * 1.3).ceilToDouble() +
+        (ts.scale(13.5) * 1.3).ceilToDouble() +
         2 +
-        (ts.scale(10.5) * 1.32).ceilToDouble() +
+        (ts.scale(11.5) * 1.32).ceilToDouble() +
         3;
   }
 
@@ -347,7 +318,7 @@ class ExploreGridCard extends StatelessWidget {
     final String subtitle = promo.isPromote
         ? 'Promote your project'
         : (promo.description.isEmpty
-            ? '${ExploreTrendingCard.styleName(promo.category)} spotlight'
+            ? '${ExploreTrendingCard.styleName(promo.category)} listing'
             : promo.description);
 
     return MosaicTile(
@@ -448,7 +419,7 @@ class ExploreGridCard extends StatelessWidget {
                           style: const TextStyle(
                             fontFamily: AppFonts.body,
                             color: AppColors.textSecondary,
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                             height: 1.32,
                           ),

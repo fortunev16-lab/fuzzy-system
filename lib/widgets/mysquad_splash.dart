@@ -27,7 +27,7 @@ class MySquadSplash extends StatefulWidget {
 }
 
 class _MySquadSplashState extends State<MySquadSplash>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _animController;
   late final AnimationController _enterController;
   late final Animation<double> _enterOpacity;
@@ -176,244 +176,245 @@ class _MySquadSplashState extends State<MySquadSplash>
         opacity: _enterOpacity,
         child: Stack(
           children: [
-          // 1. Midnight Aurora vertical gradient background.
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF0C1C35), // Top
-                    Color(0xFF101430), // Middle
-                    Color(0xFF05080F), // Bottom
-                  ],
-                  stops: [0.0, 0.5, 1.0],
-                ),
-              ),
-            ),
-          ),
-
-          // 2. Three soft aurora glow circles.
-          Positioned(
-            top: size.height * 0.05,
-            left: -size.width * 0.15,
-            child: _glowOrb(
-              diameter: size.width * 0.65,
-              color: const Color(0xFF2DD4E8).withValues(alpha: 0.14),
-            ),
-          ),
-          Positioned(
-            top: size.height * 0.35,
-            right: -size.width * 0.20,
-            child: _glowOrb(
-              diameter: size.width * 0.70,
-              color: const Color(0xFF8B5CF6).withValues(alpha: 0.10),
-            ),
-          ),
-          Positioned(
-            bottom: size.height * 0.10,
-            left: -size.width * 0.15,
-            child: _glowOrb(
-              diameter: size.width * 0.60,
-              color: const Color(0xFF4F46E5).withValues(alpha: 0.14),
-            ),
-          ),
-
-          // 3. Twinkling stars.
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _animController,
-                builder: (context, _) {
-                  final double t = _animController.value * 120.0;
-                  return CustomPaint(
-                    size: Size.infinite,
-                    painter: TwinkleStarsPainter(elapsedSeconds: t),
-                  );
-                },
-              ),
-            ),
-          ),
-
-          // 4. Crescent moon, top centre, below the status bar.
-          Positioned(
-            top: topPad + (compact ? 8 : 28),
-            left: (size.width - 112) / 2,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 112,
-                  height: 112,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFCD980).withValues(alpha: 0.25),
-                        blurRadius: 40,
-                        spreadRadius: 10,
-                      ),
+            // 1. Midnight Aurora vertical gradient background.
+            Positioned.fill(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF0C1C35), // Top
+                      Color(0xFF101430), // Middle
+                      Color(0xFF05080F), // Bottom
                     ],
+                    stops: [0.0, 0.5, 1.0],
                   ),
                 ),
-                const CustomPaint(
-                  size: Size(112, 112),
-                  painter: CrescentMoonPainter(),
-                ),
-              ],
+              ),
             ),
-          ),
 
-          // 5. Main stage: mosaic cluster, floating pills, title and loader.
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: Column(
+            // 2. Three soft aurora glow circles.
+            Positioned(
+              top: size.height * 0.05,
+              left: -size.width * 0.15,
+              child: _glowOrb(
+                diameter: size.width * 0.65,
+                color: const Color(0xFF2DD4E8).withValues(alpha: 0.14),
+              ),
+            ),
+            Positioned(
+              top: size.height * 0.35,
+              right: -size.width * 0.20,
+              child: _glowOrb(
+                diameter: size.width * 0.70,
+                color: const Color(0xFF8B5CF6).withValues(alpha: 0.10),
+              ),
+            ),
+            Positioned(
+              bottom: size.height * 0.10,
+              left: -size.width * 0.15,
+              child: _glowOrb(
+                diameter: size.width * 0.60,
+                color: const Color(0xFF4F46E5).withValues(alpha: 0.14),
+              ),
+            ),
+
+            // 3. Twinkling stars.
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _animController,
+                  builder: (context, _) {
+                    final double t = _animController.value * 120.0;
+                    return CustomPaint(
+                      size: Size.infinite,
+                      painter: TwinkleStarsPainter(elapsedSeconds: t),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            // 4. Crescent moon, top centre, below the status bar.
+            Positioned(
+              top: topPad + (compact ? 8 : 28),
+              left: (size.width - 112) / 2,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  SizedBox(
-                    height: topPad +
-                        (compact
-                            ? 96.0
-                            : math.max(136.0, size.height * 0.19)),
-                  ),
-
-                  // Glass mosaic cluster + floating status pills.
-                  Expanded(
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: FittedBox(
-                          fit: BoxFit.contain,
-                          child: SizedBox(
-                            width: _stageWidth,
-                            height: _stageHeight,
-                            child: _buildStage(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: compact ? 4 : 12),
-
-                  // 6. Title and subtitle.
-                  ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white,
-                        Color(0xFFA5F3FC),
-                      ],
-                    ).createShader(bounds),
-                    child: Text(
-                      "MY SQUAD",
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: compact ? 32 : 42,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: compact ? 3.0 : 4.0,
-                        color: Colors.white,
-                        shadows: [
-                          Shadow(
-                            color:
-                                const Color(0xFF2DD4E8).withValues(alpha: 0.35),
-                            blurRadius: 22,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      _loadingText,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        color: AppColors.iceCyan,
-                        fontSize: 15,
-                        letterSpacing: 0.4,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: compact ? 14 : 28),
-
-                  // 7. Loading bar and tracked caption.
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      compact ? 28 : 40,
-                      0,
-                      compact ? 28 : 40,
-                      bottomPad + (compact ? 12 : 24),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedBuilder(
-                          animation: _animController,
-                          builder: (context, _) {
-                            final double t = _animController.value * 120.0;
-                            final double loaderProgress = reduce
-                                ? 0.22
-                                : 0.08 + 0.56 * ((t % 3.0) / 3.0);
-                            return Container(
-                              height: 4,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: loaderProgress.clamp(0.08, 1.0),
-                                child: Container(
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(2),
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF5FE3F2),
-                                        AppColors.mintAccent,
-                                      ],
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.mintAccent
-                                            .withValues(alpha: 0.55),
-                                        blurRadius: 8,
-                                        spreadRadius: 1,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          "GATHERING THE SQUAD...",
-                          style: TextStyle(
-                            fontFamily: AppFonts.body,
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
-                            letterSpacing: 2.2,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(
+                            0xFFFCD980,
+                          ).withValues(alpha: 0.25),
+                          blurRadius: 40,
+                          spreadRadius: 10,
                         ),
                       ],
                     ),
+                  ),
+                  const CustomPaint(
+                    size: Size(112, 112),
+                    painter: CrescentMoonPainter(),
                   ),
                 ],
               ),
             ),
-          ),
+
+            // 5. Main stage: mosaic cluster, floating pills, title and loader.
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height:
+                          topPad +
+                          (compact
+                              ? 96.0
+                              : math.max(136.0, size.height * 0.19)),
+                    ),
+
+                    // Glass mosaic cluster + floating status pills.
+                    Expanded(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: SizedBox(
+                              width: _stageWidth,
+                              height: _stageHeight,
+                              child: _buildStage(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    SizedBox(height: compact ? 4 : 12),
+
+                    // 6. Title and subtitle.
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.white, Color(0xFFA5F3FC)],
+                      ).createShader(bounds),
+                      child: Text(
+                        "MY SQUAD",
+                        style: TextStyle(
+                          fontFamily: AppFonts.display,
+                          fontSize: compact ? 32 : 42,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: compact ? 3.0 : 4.0,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              color: const Color(
+                                0xFF2DD4E8,
+                              ).withValues(alpha: 0.35),
+                              blurRadius: 22,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                        _loadingText,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppFonts.body,
+                          color: AppColors.iceCyan,
+                          fontSize: 15,
+                          letterSpacing: 0.4,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+
+                    SizedBox(height: compact ? 14 : 28),
+
+                    // 7. Loading bar and tracked caption.
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        compact ? 28 : 40,
+                        0,
+                        compact ? 28 : 40,
+                        bottomPad + (compact ? 12 : 24),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedBuilder(
+                            animation: _animController,
+                            builder: (context, _) {
+                              final double t = _animController.value * 120.0;
+                              final double loaderProgress = reduce
+                                  ? 0.22
+                                  : 0.08 + 0.56 * ((t % 3.0) / 3.0);
+                              return Container(
+                                height: 4,
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: FractionallySizedBox(
+                                  widthFactor: loaderProgress.clamp(0.08, 1.0),
+                                  child: Container(
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(2),
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF5FE3F2),
+                                          AppColors.mintAccent,
+                                        ],
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppColors.mintAccent
+                                              .withValues(alpha: 0.55),
+                                          blurRadius: 8,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "GATHERING THE SQUAD...",
+                            style: TextStyle(
+                              fontFamily: AppFonts.body,
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                              letterSpacing: 2.2,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -426,10 +427,7 @@ class _MySquadSplashState extends State<MySquadSplash>
       child: Container(
         width: diameter,
         height: diameter,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color,
-        ),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
       ),
     );
   }
@@ -461,9 +459,7 @@ class _MySquadSplashState extends State<MySquadSplash>
                 duration: _shuffleDuration,
                 curve: _shuffleCurve,
                 scale: slots[i].scale,
-                child: _GlassMosaicTile(
-                  gold: i == 0 || i == 3,
-                ),
+                child: _GlassMosaicTile(gold: i == 0 || i == 3),
               ),
             ),
           ),
@@ -698,8 +694,10 @@ class TwinkleStarsPainter extends CustomPainter {
     for (int i = 0; i < starOffsets.length; i++) {
       final double cycle = ((elapsedSeconds + i * 0.375) % 3.0) / 3.0;
       final double opacity =
-          (0.2 + 0.8 * (0.5 + 0.5 * math.sin(cycle * 2 * math.pi)))
-              .clamp(0.2, 1.0);
+          (0.2 + 0.8 * (0.5 + 0.5 * math.sin(cycle * 2 * math.pi))).clamp(
+            0.2,
+            1.0,
+          );
 
       final paint = Paint()
         ..color = Colors.white.withValues(alpha: opacity)
@@ -727,10 +725,12 @@ class CrescentMoonPainter extends CustomPainter {
       ..addOval(Rect.fromCircle(center: center, radius: radius));
 
     final Path cutoutCircle = Path()
-      ..addOval(Rect.fromCircle(
-        center: Offset(center.dx - radius * 0.40, center.dy - radius * 0.12),
-        radius: radius * 0.95,
-      ));
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(center.dx - radius * 0.40, center.dy - radius * 0.12),
+          radius: radius * 0.95,
+        ),
+      );
 
     final Path crescentPath = Path.combine(
       PathOperation.difference,
@@ -743,10 +743,7 @@ class CrescentMoonPainter extends CustomPainter {
       ..shader = const RadialGradient(
         center: Alignment(-0.2, -0.2),
         radius: 0.85,
-        colors: [
-          Color(0xFFFFFBE0),
-          Color(0xFFFCD980),
-        ],
+        colors: [Color(0xFFFFFBE0), Color(0xFFFCD980)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 
     canvas.drawPath(crescentPath, fillPaint);
@@ -760,11 +757,20 @@ class CrescentMoonPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     canvas.drawCircle(
-        Offset(size.width * 0.54, size.height * 0.38), 6.5, craterPaint);
+      Offset(size.width * 0.54, size.height * 0.38),
+      6.5,
+      craterPaint,
+    );
     canvas.drawCircle(
-        Offset(size.width * 0.64, size.height * 0.60), 8.0, craterPaint);
+      Offset(size.width * 0.64, size.height * 0.60),
+      8.0,
+      craterPaint,
+    );
     canvas.drawCircle(
-        Offset(size.width * 0.48, size.height * 0.74), 5.0, craterPaint);
+      Offset(size.width * 0.48, size.height * 0.74),
+      5.0,
+      craterPaint,
+    );
 
     canvas.restore();
   }

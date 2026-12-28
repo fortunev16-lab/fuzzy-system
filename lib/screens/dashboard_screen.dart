@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/sync_provider.dart';
+import '../theme/app_chrome.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/share_utils.dart';
 import '../widgets/community_wave_hero.dart';
-import '../widgets/creator_pitch_marquee.dart';
 import '../widgets/home_spotlight_card.dart';
+import '../widgets/hub_notice_strip.dart';
 import '../widgets/mosaic_tile.dart';
 import '../widgets/pulse_stats_mosaic.dart';
+import 'collab_board_screen.dart';
 
 class DashboardPage extends StatefulWidget {
   /// Opens the leaderboard tab. Used by the spotlight section link.
@@ -29,7 +31,26 @@ class _DashboardPageState extends State<DashboardPage>
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    AppChrome.tabReselectTick.addListener(_onTabReselect);
+  }
+
+  void _onTabReselect() {
+    if (AppChrome.lastReselectedTab != 0) return;
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: AppMotion.reduceMotion(context)
+          ? Duration.zero
+          : AppMotion.medium,
+      curve: AppMotion.easeOut,
+    );
+  }
+
+  @override
   void dispose() {
+    AppChrome.tabReselectTick.removeListener(_onTabReselect);
     _scrollController.dispose();
     super.dispose();
   }
@@ -67,23 +88,25 @@ class _DashboardPageState extends State<DashboardPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildPromoMarquee(),
-                      SizedBox(height: isLandscape ? 6 : AppSpacing.md),
+                      const HubNoticeStrip(),
+                      SizedBox(height: isLandscape ? 6 : AppSpacing.sm),
                       _buildHeader(provider, compact: isLandscape),
-                      SizedBox(height: isLandscape ? 6 : AppSpacing.md),
+                      SizedBox(height: isLandscape ? 6 : 14),
                       const CommunityWaveHero(),
                       const SizedBox(height: AppSpacing.sm),
                       const PulseStatsMosaic(),
                       const SizedBox(height: AppSpacing.sectionSpace),
                       _SectionHeader(
                         eyebrow: 'FEATURED',
-                        title: 'Daily spotlight',
-                        subtitle: 'Top creators on the wave today',
+                        title: "Today's spotlight",
+                        subtitle: 'Featured projects on the wave',
                         actionLabel: 'Rankings',
                         onAction: widget.onOpenLeaderboard,
                       ),
                       const SizedBox(height: AppSpacing.headerGap),
                       const HomeSpotlightCard(),
+                      const SizedBox(height: AppSpacing.md),
+                      _buildCollabCard(),
                       const SizedBox(height: AppSpacing.sectionSpace),
                       _buildInviteCard(provider),
                       if (isLandscape) const SizedBox(height: AppSpacing.sm),
@@ -98,70 +121,6 @@ class _DashboardPageState extends State<DashboardPage>
     );
   }
 
-  /// Slim announcement ticker with a lit, tinted glass strip.
-  Widget _buildPromoMarquee() {
-    return Semantics(
-      container: true,
-      label: 'Announcements',
-      child: ExcludeSemantics(
-        child: Container(
-          height: 36,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xFF122A33), Color(0xFF111B2B)],
-            ),
-            border: Border.all(
-              color: AppColors.mintAccent.withValues(alpha: 0.18),
-              width: 1,
-            ),
-            boxShadow: AppElevation.level1,
-          ),
-          padding: const EdgeInsets.only(left: 6, right: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.mintAccent.withValues(alpha: 0.14),
-                ),
-                child: const Icon(
-                  Icons.campaign_rounded,
-                  color: AppColors.mintAccent,
-                  size: 14,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: ClipRect(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (Rect bounds) {
-                      return const LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          Colors.white,
-                          Colors.white,
-                          Colors.transparent,
-                        ],
-                        stops: [0.0, 0.06, 0.94, 1.0],
-                      ).createShader(bounds);
-                    },
-                    child: const CreatorPitchMarquee(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildHeader(SyncProvider provider, {bool compact = false}) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final int hour = DateTime.now().hour;
@@ -169,41 +128,117 @@ class _DashboardPageState extends State<DashboardPage>
         ? 'Good morning'
         : (hour < 17 ? 'Good afternoon' : 'Good evening');
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    // The status pill lives on the hero only, so the header stays quiet.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                greeting.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.labelMedium?.copyWith(
-                  color: AppColors.cyanAccent,
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  provider.handle,
-                  maxLines: 1,
-                  style: compact
-                      ? textTheme.headlineLarge
-                      : textTheme.displayMedium?.copyWith(fontSize: 30),
-                ),
-              ),
-            ],
+        Text(
+          greeting.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.labelMedium?.copyWith(
+            color: AppColors.cyanAccent,
+            fontSize: 10.5,
+            letterSpacing: 1.5,
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        _StatusPill(active: provider.isActive),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            provider.handle,
+            maxLines: 1,
+            style: compact
+                ? textTheme.headlineLarge
+                : textTheme.displayMedium?.copyWith(fontSize: 30),
+          ),
+        ),
       ],
+    );
+  }
+
+  /// Calm entry to the Collab board: find a teammate or lend a skill.
+  Widget _buildCollabCard() {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return MosaicTile(
+      borderRadius: AppRadii.card + 2,
+      elevation: 1,
+      accent: AppColors.purpleAccent,
+      baseColor: const Color(0xFF172038),
+      mosaicVariant: 5,
+      mosaicOpacity: 0.44,
+      padding: const EdgeInsets.all(16),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
+        );
+      },
+      semanticLabel: 'Open the Collab board',
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.purpleAccent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.purpleAccent.withValues(alpha: 0.3),
+              ),
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.handshake_rounded,
+                color: AppColors.purpleAccent,
+                size: 21,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'BUILDERS',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: AppColors.purpleAccent,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Collab board',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Need a designer, tester or co-builder? Post it or lend a hand.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColors.textMuted,
+            size: 20,
+          ),
+        ],
+      ),
     );
   }
 
@@ -259,11 +294,7 @@ class _DashboardPageState extends State<DashboardPage>
                   'Invite a friend to Squad',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontFamily: AppFonts.display,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
                 ),
                 const SizedBox(height: 5),
                 if (code.isEmpty)
@@ -271,7 +302,7 @@ class _DashboardPageState extends State<DashboardPage>
                     'Grow your community network together.',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                    style: textTheme.bodySmall?.copyWith(fontSize: 12.5),
                   )
                 else
                   Row(
@@ -280,7 +311,7 @@ class _DashboardPageState extends State<DashboardPage>
                         'YOUR CODE',
                         style: textTheme.labelMedium?.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 9,
+                          fontSize: 10.5,
                           letterSpacing: 1.1,
                         ),
                       ),
@@ -295,8 +326,9 @@ class _DashboardPageState extends State<DashboardPage>
                             color: AppColors.goldAccent.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color:
-                                  AppColors.goldAccent.withValues(alpha: 0.30),
+                              color: AppColors.goldAccent.withValues(
+                                alpha: 0.30,
+                              ),
                             ),
                           ),
                           child: Text(
@@ -306,7 +338,7 @@ class _DashboardPageState extends State<DashboardPage>
                             style: const TextStyle(
                               fontFamily: AppFonts.body,
                               color: AppColors.amberSoft,
-                              fontSize: 10.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               fontFeatures: [FontFeature.tabularFigures()],
@@ -339,70 +371,6 @@ class _DashboardPageState extends State<DashboardPage>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  final bool active;
-
-  const _StatusPill({required this.active});
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color color = active ? AppColors.online : AppColors.textSecondary;
-    return Semantics(
-      label: active ? 'Status: live on the wave' : 'Status: standby',
-      excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: AppMotion.duration(context, AppMotion.base),
-        curve: AppMotion.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: active
-              ? AppColors.online.withValues(alpha: 0.12)
-              : AppColors.navySurface.withValues(alpha: 0.75),
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(
-            color: active
-                ? AppColors.online.withValues(alpha: 0.32)
-                : AppColors.glassBorder,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: active ? AppColors.online : AppColors.textMuted,
-                shape: BoxShape.circle,
-                boxShadow: active
-                    ? [
-                        BoxShadow(
-                          color: AppColors.online.withValues(alpha: 0.65),
-                          blurRadius: 6,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              active ? 'Live' : 'Standby',
-              style: textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-                fontSize: 11.5,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -451,7 +419,7 @@ class _SectionHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.labelMedium?.copyWith(
                         color: AppColors.cyanAccent,
-                        fontSize: 10,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.6,
                       ),
@@ -462,7 +430,7 @@ class _SectionHeader extends StatelessWidget {
               const SizedBox(height: 4),
               Text(title, style: textTheme.headlineSmall),
               if (subtitle != null) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   subtitle!,
                   style: textTheme.bodySmall?.copyWith(
@@ -479,8 +447,8 @@ class _SectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              minimumSize: const Size(48, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(48, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               foregroundColor: AppColors.cyanAccent,
               tapTargetSize: MaterialTapTargetSize.padded,
             ),

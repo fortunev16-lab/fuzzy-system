@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/explore_engagement_service.dart';
+import '../services/quest_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import '../utils/app_haptics.dart';
 import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
 
@@ -23,8 +25,11 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
   StreamSubscription<ExploreRatingSummary>? _ratingSub;
   ExploreRatingSummary _summary = const ExploreRatingSummary.empty();
   int? _myRating;
+  int? _savedRating;
+  int? _optimisticRating;
+  int? _queuedRating;
+  bool _sendingRating = false;
   bool _failed = false;
-  bool _saving = false;
 
   String get _promoId => widget.promoId.trim();
 
@@ -42,6 +47,9 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
       _ratingSub = null;
       _summary = const ExploreRatingSummary.empty();
       _myRating = null;
+      _savedRating = null;
+      _optimisticRating = null;
+      _queuedRating = null;
       _failed = false;
       _subscribe();
     }
@@ -49,24 +57,29 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
 
   void _subscribe() {
     if (_promoId.isEmpty) return;
-    _ratingSub =
-        ExploreEngagementService.instance.ratingStream(_promoId).listen(
-      (ExploreRatingSummary summary) {
-        if (!mounted) return;
-        setState(() {
-          _summary = summary;
-          if (!_saving) {
-            _myRating = summary.myRating;
-          }
-          _failed = false;
-        });
-      },
-      onError: (Object error) {
-        debugPrint('SYSLOG: Rating stream failed: $error');
-        if (!mounted) return;
-        setState(() => _failed = true);
-      },
-    );
+    _ratingSub = ExploreEngagementService.instance
+        .ratingStream(_promoId)
+        .listen(
+          (ExploreRatingSummary summary) {
+            if (!mounted) return;
+            setState(() {
+              _summary = summary;
+              if (_optimisticRating == null) {
+                _myRating = summary.myRating;
+                if (!_sendingRating) _savedRating = summary.myRating;
+              } else if (summary.myRating == _optimisticRating) {
+                _myRating = summary.myRating;
+                _optimisticRating = null;
+              }
+              _failed = false;
+            });
+          },
+          onError: (Object error) {
+            debugPrint('SYSLOG: Rating stream failed: $error');
+            if (!mounted) return;
+            setState(() => _failed = true);
+          },
+        );
   }
 
   @override
@@ -75,40 +88,73 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
     super.dispose();
   }
 
-  Future<void> _rate(int rating) async {
-    if (_promoId.isEmpty || _saving) return;
-    final int? previous = _myRating;
+  void _rate(int rating) {
+    if (_promoId.isEmpty) return;
     setState(() {
       _myRating = rating;
-      _saving = true;
+      _optimisticRating = rating;
+      _queuedRating = rating;
     });
-    final ScaffoldMessengerState? messenger =
-        ScaffoldMessenger.maybeOf(context);
+    unawaited(_flushRating());
+  }
+
+  void _snack(String message, {int seconds = 2}) {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    if (messenger == null || !messenger.mounted) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: Duration(seconds: seconds),
+      ),
+    );
+  }
+
+  /// Sends the latest chosen rating. Rapid taps queue and only the newest
+  /// value is written after the request in flight finishes.
+  Future<void> _flushRating() async {
+    if (_sendingRating) return;
+    _sendingRating = true;
+    bool savedAny = false;
     try {
-      await ExploreEngagementService.instance.setRating(_promoId, rating);
-      if (!mounted) return;
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text('Rating saved'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    } catch (error) {
-      debugPrint('SYSLOG: Rating save failed: $error');
-      if (!mounted) return;
-      setState(() => _myRating = previous);
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not save your rating. Check your connection and try again.',
-          ),
-          duration: Duration(seconds: 3),
-        ),
-      );
+      while (_queuedRating != null) {
+        final int target = _queuedRating!;
+        final int? previous = _savedRating;
+        _queuedRating = null;
+        try {
+          await ExploreEngagementService.instance.setRating(
+            _promoId,
+            target,
+            previousRating: previous,
+          );
+          _savedRating = target;
+          savedAny = true;
+          unawaited(QuestService.instance.noteEvent('rate'));
+        } catch (error) {
+          debugPrint('SYSLOG: Rating save failed: $error');
+          AppHaptics.warning();
+          // A newer tap replaced this one; try that value instead.
+          if (_queuedRating != null) continue;
+          if (mounted) {
+            setState(() {
+              _optimisticRating = null;
+              _myRating = previous;
+              _savedRating = previous;
+            });
+            _snack(
+              'Could not save your rating. Check your connection and try again.',
+              seconds: 3,
+            );
+          }
+          return;
+        }
+      }
+      if (savedAny && mounted) _snack('Rating saved');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      _sendingRating = false;
+      if (_queuedRating != null && mounted) unawaited(_flushRating());
     }
   }
 
@@ -140,9 +186,7 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
     }
 
     final String helper;
-    if (_saving) {
-      helper = 'Saving your rating...';
-    } else if (_myRating != null) {
+    if (_myRating != null) {
       helper = 'You rated $_myRating of 5';
     } else if (_failed && !hasRatings) {
       helper = 'Check your connection and try again.';
@@ -245,7 +289,7 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
                 index: index,
                 fill: fill,
                 myRating: _myRating,
-                disabled: _saving,
+                disabled: false,
                 reduceMotion: reduce,
                 onTap: () => _rate(index + 1),
               );
@@ -324,13 +368,17 @@ class _RatingStarState extends State<_RatingStar>
     );
     _popScale = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.28)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 1.28,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 42,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.28, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 1.28,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 58,
       ),
     ]).animate(_popController);
@@ -360,8 +408,8 @@ class _RatingStarState extends State<_RatingStar>
     final IconData icon = widget.fill == 'full'
         ? Icons.star_rounded
         : (widget.fill == 'half'
-            ? Icons.star_half_rounded
-            : Icons.star_border_rounded);
+              ? Icons.star_half_rounded
+              : Icons.star_border_rounded);
 
     final Widget star = Icon(
       icon,
@@ -396,10 +444,7 @@ class _RatingStarState extends State<_RatingStar>
                 child: star,
               ),
               builder: (BuildContext context, Widget? child) {
-                return Transform.scale(
-                  scale: _popScale.value,
-                  child: child,
-                );
+                return Transform.scale(scale: _popScale.value, child: child);
               },
             ),
           ),

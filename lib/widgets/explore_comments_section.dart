@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import '../services/explore_engagement_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import '../utils/app_haptics.dart';
 import 'mosaic_tile.dart';
 import 'pressable_scale.dart';
+import 'skeleton.dart';
 import 'squad_button.dart';
 
 const List<List<Color>> _avatarGradients = [
@@ -41,6 +43,7 @@ class ExploreCommentsList extends StatefulWidget {
 
 class _ExploreCommentsListState extends State<ExploreCommentsList> {
   StreamSubscription<List<ExploreComment>>? _commentsSub;
+  ValueNotifier<List<ExploreComment>>? _optimistic;
   List<ExploreComment>? _comments;
   int? _cachedCount;
   bool _failed = false;
@@ -50,6 +53,7 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
   @override
   void initState() {
     super.initState();
+    _bindOptimistic();
     _loadCachedCount();
     _subscribe();
   }
@@ -61,14 +65,29 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
       _comments = null;
       _cachedCount = null;
       _failed = false;
+      _bindOptimistic();
       _loadCachedCount();
       _subscribe();
     }
   }
 
+  void _bindOptimistic() {
+    _optimistic?.removeListener(_onOptimisticChanged);
+    _optimistic = null;
+    if (_promoId.isEmpty) return;
+    _optimistic = ExploreEngagementService.instance.optimisticComments(
+      _promoId,
+    );
+    _optimistic!.addListener(_onOptimisticChanged);
+  }
+
+  void _onOptimisticChanged() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _loadCachedCount() async {
-    final int? cached =
-        await ExploreEngagementService.instance.cachedCommentCount(_promoId);
+    final int? cached = await ExploreEngagementService.instance
+        .cachedCommentCount(_promoId);
     if (!mounted || cached == null) return;
     setState(() => _cachedCount = cached);
   }
@@ -77,21 +96,22 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
     _commentsSub?.cancel();
     _commentsSub = null;
     if (_promoId.isEmpty) return;
-    _commentsSub =
-        ExploreEngagementService.instance.commentsStream(_promoId).listen(
-      (List<ExploreComment> comments) {
-        if (!mounted) return;
-        setState(() {
-          _comments = comments;
-          _failed = false;
-        });
-      },
-      onError: (Object error) {
-        debugPrint('SYSLOG: Comments stream failed: $error');
-        if (!mounted) return;
-        setState(() => _failed = true);
-      },
-    );
+    _commentsSub = ExploreEngagementService.instance
+        .commentsStream(_promoId)
+        .listen(
+          (List<ExploreComment> comments) {
+            if (!mounted) return;
+            setState(() {
+              _comments = comments;
+              _failed = false;
+            });
+          },
+          onError: (Object error) {
+            debugPrint('SYSLOG: Comments stream failed: $error');
+            if (!mounted) return;
+            setState(() => _failed = true);
+          },
+        );
   }
 
   void _retry() {
@@ -104,13 +124,26 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
 
   @override
   void dispose() {
+    _optimistic?.removeListener(_onOptimisticChanged);
     _commentsSub?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final List<ExploreComment>? comments = _comments;
+    final List<ExploreComment> base = _comments ?? const <ExploreComment>[];
+    final List<ExploreComment> pending =
+        _optimistic?.value ?? const <ExploreComment>[];
+    final Set<String> baseIds = base.map((ExploreComment c) => c.id).toSet();
+    final List<ExploreComment> extra = pending
+        .where((ExploreComment c) => !baseIds.contains(c.id))
+        .toList();
+    final List<ExploreComment>? comments = (_comments == null && extra.isEmpty)
+        ? null
+        : (<ExploreComment>[...extra, ...base]..sort(
+            (ExploreComment a, ExploreComment b) =>
+                b.createdAt.compareTo(a.createdAt),
+          ));
     final int? count = comments?.length ?? _cachedCount;
 
     return Column(
@@ -145,8 +178,7 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
             if (count != null) ...[
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.cyanAccent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -220,8 +252,10 @@ class _ExploreCommentCardState extends State<ExploreCommentCard>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
-    final CurvedAnimation curved =
-        CurvedAnimation(parent: _controller, curve: AppMotion.easeOut);
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.easeOut,
+    );
     _fade = curved;
     _slide = Tween<Offset>(
       begin: const Offset(0, 0.10),
@@ -250,8 +284,9 @@ class _ExploreCommentCardState extends State<ExploreCommentCard>
   @override
   Widget build(BuildContext context) {
     final ExploreComment comment = widget.comment;
-    final String handle =
-        comment.handle.trim().isEmpty ? 'Squad Member' : comment.handle.trim();
+    final String handle = comment.handle.trim().isEmpty
+        ? 'Squad Member'
+        : comment.handle.trim();
     final String initial = handle[0].toUpperCase();
     final List<Color> avatarColors =
         _avatarGradients[handle.hashCode.abs() % _avatarGradients.length];
@@ -376,7 +411,6 @@ class ExploreCommentComposer extends StatefulWidget {
 
 class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
   final TextEditingController _controller = TextEditingController();
-  bool _posting = false;
   String? _error;
 
   @override
@@ -398,40 +432,32 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
     }
   }
 
-  Future<void> _submit() async {
+  void _submit() {
     final String text = _controller.text.trim();
-    if (text.isEmpty || _posting) return;
+    if (text.isEmpty) return;
     if (text.length > ExploreEngagementService.maxCommentLength) {
       setState(() => _error = 'Comment is too long.');
       return;
     }
-    final ScaffoldMessengerState? messenger =
-        ScaffoldMessenger.maybeOf(context);
-    setState(() {
-      _posting = true;
-      _error = null;
-    });
+    // Clear the box and show the comment at once; Firebase follows.
+    _controller.clear();
+    widget.focusNode.unfocus();
+    setState(() => _error = null);
+    unawaited(_send(text));
+  }
+
+  Future<void> _send(String text) async {
     try {
       await ExploreEngagementService.instance.addComment(widget.promoId, text);
-      if (!mounted) return;
-      _controller.clear();
-      widget.focusNode.unfocus();
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text('Comment posted'),
-          duration: Duration(seconds: 2),
-        ),
-      );
     } catch (error) {
       debugPrint('SYSLOG: Comment post failed: $error');
+      AppHaptics.warning();
       if (!mounted) return;
+      if (_controller.text.trim().isEmpty) _controller.text = text;
       setState(() {
         _error =
             'Could not post your comment. Check your connection and try again.';
       });
-    } finally {
-      if (mounted) setState(() => _posting = false);
     }
   }
 
@@ -477,7 +503,6 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
                     child: TextField(
                       controller: _controller,
                       focusNode: widget.focusNode,
-                      enabled: !_posting,
                       minLines: 1,
                       maxLines: 3,
                       inputFormatters: [
@@ -539,22 +564,6 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _controller,
                     builder: (BuildContext context, TextEditingValue value, _) {
-                      if (_posting) {
-                        return const SizedBox(
-                          width: 46,
-                          height: 46,
-                          child: Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: AppColors.cyanAccent,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
                       final bool canSend = value.text.trim().isNotEmpty;
                       return SquadIconButton(
                         icon: Icons.arrow_upward_rounded,
@@ -589,36 +598,41 @@ class _LoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        color: AppColors.navySurface.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 15,
-            height: 15,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.cyanAccent,
+    return Column(
+      children: List<Widget>.generate(
+        3,
+        (int index) => Padding(
+          padding: EdgeInsets.only(bottom: index == 2 ? 0 : 10),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.navySurface.withValues(alpha: 0.60),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+            ),
+            child: const Row(
+              children: [
+                SquadSkeleton(width: 38, height: 38, shape: BoxShape.circle),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SquadSkeleton(width: 110, height: 11, borderRadius: 5),
+                      SizedBox(height: 8),
+                      SquadSkeleton(
+                        width: double.infinity,
+                        height: 10,
+                        borderRadius: 5,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(width: 10),
-          Text(
-            'Loading comments...',
-            style: TextStyle(
-              fontFamily: AppFonts.body,
-              color: AppColors.textSecondary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -658,10 +672,7 @@ class _ErrorState extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Try again'),
-          ),
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       ),
     );

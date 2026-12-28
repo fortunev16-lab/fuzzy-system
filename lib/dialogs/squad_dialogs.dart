@@ -9,11 +9,9 @@ import '../widgets/premium_gradient_card.dart';
 import '../widgets/referral_entry_dialog.dart';
 import '../widgets/squad_button.dart';
 import '../widgets/squad_dialog_shell.dart';
+import '../widgets/squad_sheet.dart';
 
-Widget _dialogIconBadge({
-  required IconData icon,
-  required Color color,
-}) {
+Widget _dialogIconBadge({required IconData icon, required Color color}) {
   return Container(
     width: 76,
     height: 76,
@@ -26,8 +24,12 @@ Widget _dialogIconBadge({
   );
 }
 
-/// Dialog shown after the member joins the wave.
-void showWaveConnectedDialog(BuildContext context, {VoidCallback? onDismiss}) {
+/// Dialog shown after the member joins the wave. The invite code step is
+/// optional here, so users do not get two dialogs in a row.
+void showWaveConnectedDialog(
+  BuildContext context, {
+  VoidCallback? onEnterCode,
+}) {
   showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -51,13 +53,13 @@ void showWaveConnectedDialog(BuildContext context, {VoidCallback? onDismiss}) {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              "You're officially live and connected to the My Squad network! You are now maintaining your daily streak with the community.",
+              "You are live and connected to My Squad. Your daily streak now counts with the community.",
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 13.5,
-                    height: 1.5,
-                  ),
+                color: AppColors.textSecondary,
+                fontSize: 13.5,
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             MosaicBox(
@@ -82,10 +84,10 @@ void showWaveConnectedDialog(BuildContext context, {VoidCallback? onDismiss}) {
                     child: Text(
                       "You have full control: turn off the wave anytime simply by sliding the toggle switch off.",
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                            fontSize: 12.5,
-                            height: 1.42,
-                          ),
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                        height: 1.42,
+                      ),
                     ),
                   ),
                 ],
@@ -93,13 +95,20 @@ void showWaveConnectedDialog(BuildContext context, {VoidCallback? onDismiss}) {
             ),
             const SizedBox(height: AppSpacing.xl),
             SquadPrimaryButton(
-              label: "Got it, let's go",
+              label: 'Continue',
               trailingIcon: Icons.arrow_forward_rounded,
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                if (onDismiss != null) onDismiss();
-              },
+              onPressed: () => Navigator.pop(dialogContext),
             ),
+            if (onEnterCode != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  onEnterCode();
+                },
+                child: const Text("Enter a friend's code"),
+              ),
+            ],
           ],
         ),
       ),
@@ -134,10 +143,10 @@ void showWaveDisconnectedDialog(BuildContext context) {
               "You have disconnected from the My Squad community network. Your background wave is now paused.",
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 13.5,
-                    height: 1.5,
-                  ),
+                color: AppColors.textSecondary,
+                fontSize: 13.5,
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             SquadSecondaryButton(
@@ -168,10 +177,8 @@ void showSquadProfileSetup(BuildContext context, SyncProvider provider) {
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _SquadProfileSetupDialog(
-      hostContext: context,
-      provider: provider,
-    ),
+    builder: (_) =>
+        _SquadProfileSetupDialog(hostContext: context, provider: provider),
   );
 }
 
@@ -241,7 +248,7 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
     if (success && hostContext.mounted) {
       showWaveConnectedDialog(
         hostContext,
-        onDismiss: () => checkAndShowReferralDialog(hostContext),
+        onEnterCode: () => checkAndShowReferralDialog(hostContext),
       );
     }
   }
@@ -333,15 +340,8 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
 
 /// Shows the community and technical terms before connecting.
 void showSquadLegalSheet(BuildContext context, SyncProvider provider) {
-  showModalBottomSheet<void>(
+  showSquadSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.sheet),
-      ),
-    ),
     builder: (_) => _SquadLegalSheet(hostContext: context, provider: provider),
   );
 }
@@ -378,7 +378,7 @@ class _SquadLegalSheetState extends State<_SquadLegalSheet> {
       if (success && hostContext.mounted) {
         showWaveConnectedDialog(
           hostContext,
-          onDismiss: () => checkAndShowReferralDialog(hostContext),
+          onEnterCode: () => checkAndShowReferralDialog(hostContext),
         );
       }
     }

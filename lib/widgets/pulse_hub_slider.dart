@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
+import 'tactile.dart';
 
 /// Signature drag-to-join / drag-to-leave wave control.
 /// Spring-snaps on release, glows in join/leave colors and supports tap.
@@ -28,13 +29,10 @@ class _PulseHubSliderState extends State<PulseHubSlider> {
   double _position = 0.0;
   double _maxScroll = 0.0;
   bool _isDragging = false;
+  bool _isPressing = false;
 
   void _commit(bool enable) {
-    if (enable) {
-      HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.vibrate();
-    }
+    HapticFeedback.mediumImpact();
     widget.onToggle(enable);
   }
 
@@ -72,8 +70,9 @@ class _PulseHubSliderState extends State<PulseHubSlider> {
           _position = active ? _maxScroll : 0.0;
         }
 
-        final Duration trackDuration =
-            _isDragging || reduce ? Duration.zero : snapDuration;
+        final Duration trackDuration = _isDragging || reduce
+            ? Duration.zero
+            : snapDuration;
         final double fillWidth = (_position + _thumbSize).clamp(
           _thumbSize,
           constraints.maxWidth,
@@ -153,8 +152,8 @@ class _PulseHubSliderState extends State<PulseHubSlider> {
                             widget.isInitializing
                                 ? "UNITING ON THE WAVE..."
                                 : (active
-                                    ? "SLIDE TO LEAVE COMMUNITY"
-                                    : "SLIDE TO JOIN COMMUNITY"),
+                                      ? "SLIDE TO LEAVE COMMUNITY"
+                                      : "SLIDE TO JOIN COMMUNITY"),
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.92),
                               fontWeight: FontWeight.w700,
@@ -179,76 +178,101 @@ class _PulseHubSliderState extends State<PulseHubSlider> {
                       curve: snapCurve,
                       left: _position,
                       top: 0,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: widget.isInitializing
-                            ? null
-                            : () => _commit(!active),
-                        onHorizontalDragStart: (_) {
-                          if (widget.isInitializing) return;
-                          HapticFeedback.selectionClick();
-                          setState(() => _isDragging = true);
-                        },
-                        onHorizontalDragUpdate: (details) {
-                          if (widget.isInitializing) return;
-                          setState(() {
-                            _isDragging = true;
-                            _position += details.delta.dx;
-                            if (_position < 0) _position = 0;
-                            if (_position > _maxScroll) _position = _maxScroll;
-                          });
-                        },
-                        onHorizontalDragEnd: (_) => _onDragEnd(),
-                        onHorizontalDragCancel: _onDragEnd,
-                        child: SizedBox(
-                          width: _thumbSize,
-                          height: _thumbSize,
-                          child: Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [Colors.white, Color(0xFFDCE6F2)],
-                                ),
-                                border: Border.all(
-                                  color: accent.withValues(alpha: 0.35),
-                                  width: 1,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: accent.withValues(alpha: 0.35),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                  const BoxShadow(
-                                    color: Color(0x40000000),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: widget.isInitializing
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.4,
-                                          color: AppColors.cyanDeep,
-                                        ),
-                                      )
-                                    : Icon(
-                                        active
-                                            ? Icons.power_settings_new_rounded
-                                            : Icons.arrow_forward_rounded,
-                                        color: active
-                                            ? AppColors.danger
-                                            : AppColors.cyanDeep,
-                                        size: 26,
+                      child: AnimatedScale(
+                        scale: _isDragging ? 1.04 : 1.0,
+                        duration: reduce ? Duration.zero : AppMotion.fast,
+                        curve: AppMotion.easeOut,
+                        child: TactileScale(
+                          pressed: _isPressing,
+                          enabled: !_isDragging && !widget.isInitializing,
+                          spec: TactileSpec.soft,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapDown: widget.isInitializing
+                                ? null
+                                : (_) => setState(() => _isPressing = true),
+                            onTapUp: widget.isInitializing
+                                ? null
+                                : (_) => setState(() => _isPressing = false),
+                            onTapCancel: widget.isInitializing
+                                ? null
+                                : () => setState(() => _isPressing = false),
+                            onTap: widget.isInitializing
+                                ? null
+                                : () => _commit(!active),
+                            onHorizontalDragStart: (_) {
+                              if (widget.isInitializing) return;
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _isDragging = true;
+                                _isPressing = false;
+                              });
+                            },
+                            onHorizontalDragUpdate: (details) {
+                              if (widget.isInitializing) return;
+                              setState(() {
+                                _isDragging = true;
+                                _position += details.delta.dx;
+                                if (_position < 0) _position = 0;
+                                if (_position > _maxScroll) {
+                                  _position = _maxScroll;
+                                }
+                              });
+                            },
+                            onHorizontalDragEnd: (_) => _onDragEnd(),
+                            onHorizontalDragCancel: _onDragEnd,
+                            child: SizedBox(
+                              width: _thumbSize,
+                              height: _thumbSize,
+                              child: Padding(
+                                padding: const EdgeInsets.all(5),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [Colors.white, Color(0xFFDCE6F2)],
+                                    ),
+                                    border: Border.all(
+                                      color: accent.withValues(alpha: 0.35),
+                                      width: 1,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: accent.withValues(alpha: 0.35),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
                                       ),
+                                      const BoxShadow(
+                                        color: Color(0x40000000),
+                                        blurRadius: 8,
+                                        offset: Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Center(
+                                    child: widget.isInitializing
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.4,
+                                              color: AppColors.cyanDeep,
+                                            ),
+                                          )
+                                        : Icon(
+                                            active
+                                                ? Icons
+                                                      .power_settings_new_rounded
+                                                : Icons.arrow_forward_rounded,
+                                            color: active
+                                                ? AppColors.danger
+                                                : AppColors.cyanDeep,
+                                            size: 26,
+                                          ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),

@@ -54,7 +54,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
     final bool active = provider.isActive;
     final bool initializing = provider.isInitializing;
     final Color accent = active ? AppColors.coralAccent : AppColors.cyanAccent;
-    final BorderRadius radius = BorderRadius.circular(AppRadii.hero + 2);
+    final BorderRadius radius = BorderRadius.circular(AppRadii.hero);
     final bool isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
@@ -64,8 +64,8 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
     final String subtitle = initializing
         ? 'Setting up your connection. Hold on.'
         : (active
-            ? 'Your connection keeps the Squad alive.'
-            : 'Slide the orb across to connect with the Squad.');
+              ? 'Your connection keeps the Squad alive.'
+              : 'Slide the orb across to connect with the Squad.');
 
     return Container(
       decoration: BoxDecoration(
@@ -84,25 +84,47 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
             // Idle aurora that drifts across the hero surface.
             Positioned.fill(
               child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _idle,
-                  builder: (context, _) {
-                    final double t = _idle.value;
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: Alignment(-0.7 + (t * 1.4), -0.9),
-                          radius: 1.5,
-                          colors: [
-                            accent.withValues(alpha: 0.22),
-                            const Color(0xFF6D5DF6).withValues(alpha: 0.07),
-                            Colors.transparent,
-                          ],
-                          stops: const [0.0, 0.4, 1.0],
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _idle,
+                    builder: (context, _) {
+                      final double t = _idle.value;
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: Alignment(-0.7 + (t * 1.4), -0.9),
+                            radius: 1.5,
+                            colors: [
+                              accent.withValues(alpha: 0.22),
+                              const Color(0xFF6D5DF6).withValues(alpha: 0.07),
+                              Colors.transparent,
+                            ],
+                            stops: const [0.0, 0.4, 1.0],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            // Soft left scrim keeps the title and subtitle clear of the
+            // mosaic tiles behind them.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.34),
+                        Colors.black.withValues(alpha: 0.12),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -232,9 +254,11 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                         } else {
                           final bool success = await provider.toggle(true);
                           if (success && context.mounted) {
-                            showWaveConnectedDialog(context, onDismiss: () {
-                              checkAndShowReferralDialog(context);
-                            });
+                            showWaveConnectedDialog(
+                              context,
+                              onEnterCode: () =>
+                                  checkAndShowReferralDialog(context),
+                            );
                           }
                         }
                       } else {
@@ -245,7 +269,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       }
                     },
                   ),
-                  SizedBox(height: isLandscape ? 8 : 12),
+                  SizedBox(height: isLandscape ? 8 : 14),
                   Wrap(
                     spacing: 14,
                     runSpacing: 6,
@@ -258,9 +282,10 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       ),
                       if (provider.kenyaMemberCount > 0)
                         _HeroStat(
-                          leading: const Text(
-                            '🇰🇪',
-                            style: TextStyle(fontSize: 11, height: 1.25),
+                          leading: const Icon(
+                            Icons.public_rounded,
+                            size: 13,
+                            color: AppColors.textSecondary,
                           ),
                           value: formatCount(provider.kenyaMemberCount),
                           label: 'in Kenya',
@@ -292,9 +317,9 @@ class _HeroStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextStyle? base = Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -308,10 +333,7 @@ class _HeroStat extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: base?.copyWith(color: AppColors.textSecondary),
-        ),
+        Text(label, style: base?.copyWith(color: AppColors.textSecondary)),
       ],
     );
   }
@@ -334,10 +356,10 @@ class _Eyebrow extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.iceCyan,
-              fontSize: 9.5,
-              letterSpacing: 1.4,
-            ),
+          color: AppColors.iceCyan,
+          fontSize: 10.5,
+          letterSpacing: 1.4,
+        ),
       ),
     );
   }
@@ -356,8 +378,9 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String label =
-        initializing ? 'CONNECTING' : (active ? 'CONNECTED' : 'INVITE');
+    final String label = initializing
+        ? 'CONNECTING'
+        : (active ? 'CONNECTED' : 'INVITE');
     return Semantics(
       label: initializing
           ? 'Connecting to the wave'
@@ -394,11 +417,11 @@ class _StatusPill extends StatelessWidget {
             Text(
               label,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
+                color: AppColors.textPrimary,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
             ),
           ],
         ),
@@ -447,46 +470,48 @@ class _LivePulseDotState extends State<_LivePulseDot>
   Widget build(BuildContext context) {
     final Color color = widget.active ? AppColors.online : AppColors.cyanAccent;
     return ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, _) {
-          final double t = Curves.easeInOut.transform(_pulse.value);
-          return SizedBox(
-            width: 12,
-            height: 12,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Opacity(
-                  opacity:
-                      0.20 + (0.35 * (1 - t)) * (widget.active ? 1 : 0.45),
-                  child: Container(
-                    width: 6 + (6 * t),
-                    height: 6 + (6 * t),
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            final double t = Curves.easeInOut.transform(_pulse.value);
+            return SizedBox(
+              width: 12,
+              height: 12,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity:
+                        0.20 + (0.35 * (1 - t)) * (widget.active ? 1 : 0.45),
+                    child: Container(
+                      width: 6 + (6 * t),
+                      height: 6 + (6 * t),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: color,
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.6),
+                          blurRadius: 5,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: color,
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.6),
-                        blurRadius: 5,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

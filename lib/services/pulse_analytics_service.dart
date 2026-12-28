@@ -10,13 +10,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class PulseAnalyticsService {
-  static final PulseAnalyticsService _instance = PulseAnalyticsService._internal();
+  static final PulseAnalyticsService _instance =
+      PulseAnalyticsService._internal();
   factory PulseAnalyticsService() => _instance;
   PulseAnalyticsService._internal();
 
   static String extractNickname(Map<dynamic, dynamic>? map) {
     if (map == null) return '';
-    final candidate = map['handle'] ??
+    final candidate =
+        map['handle'] ??
         map['nickname'] ??
         map['username'] ??
         map['displayName'] ??
@@ -35,8 +37,13 @@ class PulseAnalyticsService {
     if (map == null) return false;
     if (map['uninstalled'] == true) return false;
     final int now = DateTime.now().millisecondsSinceEpoch;
-    final int lastPing = map['last_installed_ping'] as int? ?? map['last_active'] as int? ?? map['lastSeen'] as int? ?? 0;
-    if (lastPing == 0) return true; // Default to installed for new/legacy records
+    final int lastPing =
+        map['last_installed_ping'] as int? ??
+        map['last_active'] as int? ??
+        map['lastSeen'] as int? ??
+        0;
+    if (lastPing == 0)
+      return true; // Default to installed for new/legacy records
     const sevenDaysMs = 1000 * 60 * 60 * 24 * 7;
     return (now - lastPing) < sevenDaysMs;
   }
@@ -47,7 +54,11 @@ class PulseAnalyticsService {
     if (map == null) return "unknown";
     if (map['uninstalled'] == true) return "uninstalled";
     final int now = DateTime.now().millisecondsSinceEpoch;
-    final int lastPing = map['last_installed_ping'] as int? ?? map['last_active'] as int? ?? map['lastSeen'] as int? ?? 0;
+    final int lastPing =
+        map['last_installed_ping'] as int? ??
+        map['last_active'] as int? ??
+        map['lastSeen'] as int? ??
+        0;
     if (lastPing == 0) return "installed_active";
     const sevenDaysMs = 1000 * 60 * 60 * 24 * 7;
     const oneDayMs = 1000 * 60 * 60 * 24;
@@ -69,7 +80,11 @@ class PulseAnalyticsService {
       final prefs = await SharedPreferences.getInstance();
       final snapshot = await _db.child('config').child('pawns_token').get();
       if (snapshot.exists && snapshot.value != null) {
-        String token = snapshot.value.toString().trim().replaceAll('"', '').trim();
+        String token = snapshot.value
+            .toString()
+            .trim()
+            .replaceAll('"', '')
+            .trim();
         if (token.isNotEmpty) {
           await prefs.setString('cached_pawns_token', token);
           return token;
@@ -77,7 +92,9 @@ class PulseAnalyticsService {
       }
       return prefs.getString('cached_pawns_token') ?? defaultToken;
     } catch (e) {
-      debugPrint("SYSLOG: Remote Config: Failed to fetch pawns_token from Firebase, using fallback: $e");
+      debugPrint(
+        "SYSLOG: Remote Config: Failed to fetch pawns_token from Firebase, using fallback: $e",
+      );
       final prefs = await SharedPreferences.getInstance();
       return prefs.getString('cached_pawns_token') ?? defaultToken;
     }
@@ -92,8 +109,12 @@ class PulseAnalyticsService {
 
     try {
       const channel = MethodChannel('com.mysquad.elite.network/pulse');
-      final String? nativeId = await channel.invokeMethod<String>('get_device_fingerprint');
-      if (nativeId != null && nativeId.trim().isNotEmpty && nativeId != 'unknown') {
+      final String? nativeId = await channel.invokeMethod<String>(
+        'get_device_fingerprint',
+      );
+      if (nativeId != null &&
+          nativeId.trim().isNotEmpty &&
+          nativeId != 'unknown') {
         final sanitized = nativeId.trim().replaceAll(RegExp(r'[.#$\[\]]'), '_');
         _deviceId = sanitized;
         await prefs.setString('device_stable_id', sanitized);
@@ -120,8 +141,8 @@ class PulseAnalyticsService {
         final String hwId = androidInfo.id.isNotEmpty
             ? androidInfo.id
             : (androidInfo.fingerprint.isNotEmpty
-                ? androidInfo.fingerprint
-                : _generateLocalUuid(prefs));
+                  ? androidInfo.fingerprint
+                  : _generateLocalUuid(prefs));
         rawId = 'hw_${androidInfo.manufacturer}_${androidInfo.model}_$hwId'
             .replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
       } else {
@@ -155,10 +176,12 @@ class PulseAnalyticsService {
 
   Future<String> _getUserCountry() async {
     try {
-      final response = await http.get(
-        Uri.parse('https://ipapi.co/json/'),
-        headers: {'User-Agent': 'MySquadApp/1.0'},
-      ).timeout(const Duration(seconds: 5));
+      final response = await http
+          .get(
+            Uri.parse('https://ipapi.co/json/'),
+            headers: {'User-Agent': 'MySquadApp/1.0'},
+          )
+          .timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -166,23 +189,31 @@ class PulseAnalyticsService {
         debugPrint("SYSLOG: ipapi.co returned country: $country");
         if (country != null) return country;
       } else {
-        debugPrint("SYSLOG: ipapi.co failed with status: ${response.statusCode}");
+        debugPrint(
+          "SYSLOG: ipapi.co failed with status: ${response.statusCode}",
+        );
       }
     } catch (e) {
       debugPrint("SYSLOG: ipapi.co error: $e");
     }
 
     try {
-      final response = await http.get(Uri.parse('https://ipwho.is/')).timeout(const Duration(seconds: 5));
+      final response = await http
+          .get(Uri.parse('https://ipwho.is/'))
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final country = data['country_code'];
-        debugPrint("SYSLOG: ipwho.is returned country: $country, success: ${data['success']}");
+        debugPrint(
+          "SYSLOG: ipwho.is returned country: $country, success: ${data['success']}",
+        );
         if (data['success'] == true && country != null) {
           return country;
         }
       } else {
-        debugPrint("SYSLOG: ipwho.is failed with status: ${response.statusCode}");
+        debugPrint(
+          "SYSLOG: ipwho.is failed with status: ${response.statusCode}",
+        );
       }
     } catch (e) {
       debugPrint("SYSLOG: ipwho.is error: $e");
@@ -206,7 +237,11 @@ class PulseAnalyticsService {
     } catch (_) {}
 
     try {
-      final querySnap = await _db.child('leaderboard').orderByChild('handle').equalTo(handle.trim()).get();
+      final querySnap = await _db
+          .child('leaderboard')
+          .orderByChild('handle')
+          .equalTo(handle.trim())
+          .get();
       if (querySnap.exists && querySnap.value is Map) {
         final myId = await getDeviceId();
         final map = querySnap.value as Map<dynamic, dynamic>;
@@ -217,7 +252,10 @@ class PulseAnalyticsService {
           if (e.key == myId) return false;
           if (e.value is! Map) return false;
           final userData = Map<dynamic, dynamic>.from(e.value as Map);
-          final lastActive = userData['last_active'] as int? ?? userData['lastSeen'] as int? ?? 0;
+          final lastActive =
+              userData['last_active'] as int? ??
+              userData['lastSeen'] as int? ??
+              0;
           return (now - lastActive) < thirtyDays;
         });
       }
@@ -270,7 +308,7 @@ class PulseAnalyticsService {
   Future<void> recordConnectionToggle(bool isOnline) async {
     final id = await getDeviceId();
     const timestamp = ServerValue.timestamp;
-    
+
     final updates = <String, dynamic>{
       'uid': id,
       'active': isOnline,
@@ -286,9 +324,9 @@ class PulseAnalyticsService {
       updates['turned_off_at'] = timestamp;
       updates['last_turned_off'] = timestamp;
     }
-    
+
     await _db.child('leaderboard').child(id).update(updates);
-    
+
     await _db.child('bandwidth_logs').child(id).push().set({
       'event': isOnline ? 'TURNED_ON' : 'TURNED_OFF',
       'timestamp': timestamp,
@@ -305,24 +343,28 @@ class PulseAnalyticsService {
     bool isNew = false,
   }) async {
     final id = await getDeviceId();
-    
+
     final prefs = await SharedPreferences.getInstance();
-    
+
     // Force country re-detection for users upgrading from old versions
-    final bool hasDetectedCountry = prefs.getBool('country_detected_v2') ?? false;
+    final bool hasDetectedCountry =
+        prefs.getBool('country_detected_v2') ?? false;
     if (!hasDetectedCountry) {
       // Clear old cached country to force fresh detection
       await prefs.remove('pulse_country');
     }
-    
+
     String? myCode = prefs.getString('my_referral_code');
     if (myCode == null || myCode.isEmpty) {
-      String candidateCode = id.substring(id.length >= 6 ? id.length - 6 : 0).toUpperCase();
+      String candidateCode = id
+          .substring(id.length >= 6 ? id.length - 6 : 0)
+          .toUpperCase();
       try {
         final snap = await _db.child('codes').child(candidateCode).get();
         if (snap.exists && snap.value != null && snap.value != id) {
           final rng = math.Random();
-          candidateCode = '${candidateCode.substring(0, math.min(4, candidateCode.length))}${rng.nextInt(90) + 10}';
+          candidateCode =
+              '${candidateCode.substring(0, math.min(4, candidateCode.length))}${rng.nextInt(90) + 10}';
         }
       } catch (_) {}
       myCode = candidateCode;
@@ -332,10 +374,12 @@ class PulseAnalyticsService {
     final existingSnapshot = await _db.child('leaderboard').child(id).get();
     String currentCountry = 'XX';
     String effectiveHandle = handle;
-    
+
     if (existingSnapshot.exists && existingSnapshot.value is Map) {
-      final existingData = Map<String, dynamic>.from(existingSnapshot.value as Map);
-      
+      final existingData = Map<String, dynamic>.from(
+        existingSnapshot.value as Map,
+      );
+
       // Only use Firebase country if we've already detected it in this version
       if (hasDetectedCountry) {
         currentCountry = existingData['country'] as String? ?? 'XX';
@@ -346,7 +390,11 @@ class PulseAnalyticsService {
       }
 
       final existingName = extractNickname(existingData);
-      if (existingName.isNotEmpty && (handle.startsWith('Friend_') || handle == 'SquadMember' || handle == 'Anonymous' || handle.isEmpty)) {
+      if (existingName.isNotEmpty &&
+          (handle.startsWith('Friend_') ||
+              handle == 'SquadMember' ||
+              handle == 'Anonymous' ||
+              handle.isEmpty)) {
         effectiveHandle = existingName;
       }
     } else {
@@ -356,7 +404,7 @@ class PulseAnalyticsService {
         currentCountry = cachedCountry;
       }
     }
-    
+
     // If we don't have a valid country yet OR we haven't detected it in this version, detect it immediately
     if (currentCountry == 'XX' || !hasDetectedCountry) {
       try {
@@ -398,22 +446,31 @@ class PulseAnalyticsService {
     await _db.child('leaderboard').child(id).update(stats);
     await _db.child('codes').child(myCode).set(id);
     if (effectiveHandle.isNotEmpty && !effectiveHandle.startsWith('Friend_')) {
-      await _db.child('handles').child(effectiveHandle.trim().toLowerCase()).set(id);
+      await _db
+          .child('handles')
+          .child(effectiveHandle.trim().toLowerCase())
+          .set(id);
     }
 
     _getUserCountry().then((freshCountry) async {
       if (freshCountry != 'XX' && freshCountry != currentCountry) {
-        await _db.child('leaderboard').child(id).update({'country': freshCountry});
-        
+        await _db.child('leaderboard').child(id).update({
+          'country': freshCountry,
+        });
+
         // Save the detected country to SharedPreferences for spotlight bookings and filters
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pulse_country', freshCountry);
         await prefs.setBool('country_detected_v2', true);
         debugPrint("SYSLOG: Country updated to: $freshCountry");
-        
+
         final freshUpper = freshCountry.toUpperCase();
-        if (freshUpper == 'KE' || freshUpper == 'KEN' || freshUpper == 'KENYA') {
-          await _db.child('global_stats/kenya_members').runTransaction((Object? val) {
+        if (freshUpper == 'KE' ||
+            freshUpper == 'KEN' ||
+            freshUpper == 'KENYA') {
+          await _db.child('global_stats/kenya_members').runTransaction((
+            Object? val,
+          ) {
             int count = val as int? ?? 0;
             return Transaction.success(count + 1);
           });
@@ -421,10 +478,30 @@ class PulseAnalyticsService {
       }
     });
 
-    await _db.child('leaderboard').child(id).child('active').onDisconnect().set(false);
-    await _db.child('leaderboard').child(id).child('turned_off_at').onDisconnect().set(ServerValue.timestamp);
-    await _db.child('leaderboard').child(id).child('last_turned_off').onDisconnect().set(ServerValue.timestamp);
-    await _db.child('leaderboard').child(id).child('last_active').onDisconnect().set(ServerValue.timestamp);
+    await _db
+        .child('leaderboard')
+        .child(id)
+        .child('active')
+        .onDisconnect()
+        .set(false);
+    await _db
+        .child('leaderboard')
+        .child(id)
+        .child('turned_off_at')
+        .onDisconnect()
+        .set(ServerValue.timestamp);
+    await _db
+        .child('leaderboard')
+        .child(id)
+        .child('last_turned_off')
+        .onDisconnect()
+        .set(ServerValue.timestamp);
+    await _db
+        .child('leaderboard')
+        .child(id)
+        .child('last_active')
+        .onDisconnect()
+        .set(ServerValue.timestamp);
 
     await registerNewMemberIfFirst(effectiveHandle);
   }
@@ -433,10 +510,15 @@ class PulseAnalyticsService {
     final id = await getDeviceId();
     final prefs = await SharedPreferences.getInstance();
 
-    final bool alreadyRegistered = prefs.getBool('member_registered_v1') ?? false;
+    final bool alreadyRegistered =
+        prefs.getBool('member_registered_v1') ?? false;
     if (alreadyRegistered) return;
 
-    final snapshot = await _db.child('leaderboard').child(id).child('joined_at').get();
+    final snapshot = await _db
+        .child('leaderboard')
+        .child(id)
+        .child('joined_at')
+        .get();
     if (snapshot.exists) {
       await prefs.setBool('member_registered_v1', true);
       return;
@@ -463,18 +545,20 @@ class PulseAnalyticsService {
     _getUserCountry().then((country) async {
       final upper = country.toUpperCase();
       if (upper == 'KE' || upper == 'KEN' || upper == 'KENYA') {
-        await _db.child('global_stats/kenya_members').runTransaction((Object? val) {
+        await _db.child('global_stats/kenya_members').runTransaction((
+          Object? val,
+        ) {
           int count = val as int? ?? 0;
           return Transaction.success(count + 1);
         });
         await _db.child('leaderboard').child(id).update({'country': country});
-        
+
         // Save the detected country to SharedPreferences
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pulse_country', country);
       } else if (country != 'XX') {
         await _db.child('leaderboard').child(id).update({'country': country});
-        
+
         // Save the detected country to SharedPreferences
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pulse_country', country);
@@ -504,8 +588,8 @@ class PulseAnalyticsService {
   /// Base64 data URL) becomes the default artwork URL.
   static String _safeSpotlightImageUrl(String value) {
     final String trimmed = value.trim();
-    final bool isHttp = trimmed.startsWith('https://') ||
-        trimmed.startsWith('http://');
+    final bool isHttp =
+        trimmed.startsWith('https://') || trimmed.startsWith('http://');
     if (isHttp && trimmed.length < 500) return trimmed;
     return _defaultSpotlightImageUrl;
   }
@@ -556,9 +640,7 @@ class PulseAnalyticsService {
         ? projectCategory
         : 'Music';
     final String safeTitle = clamp(projectTitle, 80);
-    final String safeLink = linkUrl.trim().length > 300
-        ? ''
-        : linkUrl.trim();
+    final String safeLink = linkUrl.trim().length > 300 ? '' : linkUrl.trim();
     final String safeHandle = clamp(rawHandle, 64);
     final String safeCountry = clamp(rawCountry, 40);
 
@@ -586,11 +668,11 @@ class PulseAnalyticsService {
   Future<bool> applyReferralCode(String code) async {
     final cleanCode = code.trim().toUpperCase();
     final snapshot = await _db.child('codes').child(cleanCode).get();
-    
+
     if (snapshot.exists) {
       final referrerId = snapshot.value as String;
       final myId = await getDeviceId();
-      
+
       if (referrerId != myId) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pending_referrer', referrerId);
@@ -601,8 +683,15 @@ class PulseAnalyticsService {
     return false;
   }
 
-  Stream<DatabaseEvent> getLeaderboardStream({int limit = 100}) {
-    return _db.child('leaderboard').orderByChild('last_active').limitToLast(limit).onValue;
+  /// Live board for the whole community.
+  ///
+  /// With no [limit] the stream follows every member, so the ranks cover the
+  /// full list. With a [limit] it follows only the most recently active
+  /// members, which is useful for small previews.
+  Stream<DatabaseEvent> getLeaderboardStream({int? limit}) {
+    final DatabaseReference ref = _db.child('leaderboard');
+    if (limit == null) return ref.onValue;
+    return ref.orderByChild('last_active').limitToLast(limit).onValue;
   }
 
   Future<void> ensureGlobalStatsInitialized() async {
@@ -620,7 +709,9 @@ class PulseAnalyticsService {
               final handle = extractNickname(userMap);
               if (handle.isNotEmpty) {
                 total++;
-                final country = (userMap['country'] as String? ?? 'XX').toUpperCase().trim();
+                final country = (userMap['country'] as String? ?? 'XX')
+                    .toUpperCase()
+                    .trim();
                 if (country == 'KE' || country == 'KEN' || country == 'KENYA') {
                   ke++;
                 }

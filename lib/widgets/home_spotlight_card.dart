@@ -5,8 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
+import '../utils/display_text.dart';
 import 'champion_spotlight_dialog.dart';
 import 'glass_mosaic_texture.dart';
+import 'mosaic_tile.dart';
 import 'skeleton.dart';
 import 'squad_button.dart';
 
@@ -140,8 +142,10 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                 final key = 'rank_$r';
                 if (rootMap.containsKey(key) && rootMap[key] is Map) {
                   final item = Map<String, dynamic>.from(rootMap[key] as Map);
-                  if (PulseAnalyticsService.isSpotlightActive(item,
-                      nowMs: now)) {
+                  if (PulseAnalyticsService.isSpotlightActive(
+                    item,
+                    nowMs: now,
+                  )) {
                     rankSpotlights[r] = item;
                   }
                 }
@@ -160,65 +164,157 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
         final Map<int, Map<String, dynamic>> effectiveSpotlights =
             snapshot.hasData ? rankSpotlights : (_cachedSpotlights ?? {});
 
-        return Column(
+        final List<int> bookedRanks = <int>[
+          for (int r = 1; r <= 3; r++)
+            if (effectiveSpotlights[r] != null) r,
+        ];
+
+        if (isWaitingWithoutCache) {
+          return SizedBox(height: 236, child: _buildLoadingSkeletonCard(1));
+        }
+
+        // Never show empty paid slots on the Hub. If no slot is booked today,
+        // show one quiet link to book a slot instead of a sales card.
+        if (bookedRanks.isEmpty) return _buildFeatureLink();
+
+        final int current = _currentPage.clamp(0, bookedRanks.length - 1);
+        // The card grows with large system text so its content never
+        // overflows the fixed base height.
+        final double textScale = MediaQuery.textScalerOf(
+          context,
+        ).scale(1.0).clamp(1.0, 1.3);
+        final double cardHeight = 236 + (textScale - 1) * 200;
+        return _fadeIn(Column(
           children: [
             SizedBox(
-              height: 320,
+              height: cardHeight,
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: 3,
+                itemCount: bookedRanks.length,
                 onPageChanged: (index) => setState(() => _currentPage = index),
                 itemBuilder: (context, index) {
-                  final int rank = index + 1;
-
-                  if (isWaitingWithoutCache) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: _buildLoadingSkeletonCard(rank),
-                    );
-                  }
-
-                  final data = effectiveSpotlights[rank];
-
+                  final int rank = bookedRanks[index];
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: data != null
-                        ? ChampionSpotlightCard(
-                            rank: rank,
-                            data: data,
-                            countryFlagBuilder: _getCountryFlag,
-                          )
-                        : _buildEmptyBookingCard(rank),
+                    child: ChampionSpotlightCard(
+                      rank: rank,
+                      data: effectiveSpotlights[rank],
+                      countryFlagBuilder: _getCountryFlag,
+                    ),
                   );
                 },
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(3, (index) {
-                final isActive = _currentPage == index;
-                final palette = _paletteFor(index + 1);
-                return AnimatedContainer(
-                  duration: AppMotion.reduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 260),
-                  curve: Curves.easeOut,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: isActive ? 22 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? palette.rankTextColor
-                        : Colors.white.withValues(alpha: 0.24),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              }),
-            ),
+            if (bookedRanks.length > 1) ...[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(bookedRanks.length, (index) {
+                  final bool isActive = current == index;
+                  final _RankPalette palette = _paletteFor(bookedRanks[index]);
+                  return AnimatedContainer(
+                    duration: AppMotion.reduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 260),
+                    curve: Curves.easeOut,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 22 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? palette.rankTextColor
+                          : Colors.white.withValues(alpha: 0.24),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  );
+                }),
+              ),
+            ],
           ],
-        );
+        ));
       },
+    );
+  }
+
+  /// Gentle fade-in when the booked spotlight replaces its skeleton.
+  Widget _fadeIn(Widget child) {
+    final bool reduce = AppMotion.reduceMotion(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduce ? 1.0 : 0.0, end: 1.0),
+      duration: reduce ? Duration.zero : AppMotion.medium,
+      curve: AppMotion.easeOut,
+      builder: (BuildContext context, double value, Widget? child) =>
+          Opacity(opacity: value, child: child),
+      child: child,
+    );
+  }
+
+  Widget _buildFeatureLink() {
+    return MosaicTile(
+      borderRadius: AppRadii.card,
+      elevation: 1,
+      accent: AppColors.goldAccent,
+      mosaicVariant: 1,
+      mosaicOpacity: 0.32,
+      rightSideOnly: true,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.goldAccent.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: AppColors.goldAccent.withValues(alpha: 0.26),
+              ),
+            ),
+            child: const Icon(
+              Icons.workspace_premium_rounded,
+              color: AppColors.goldAccent,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'No spotlight is booked today',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontFamily: AppFonts.display,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Feature your project on the Hub for 24 hours.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.8,
+                    height: 1.34,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          TextButton(
+            onPressed: () {
+              showDialog<void>(
+                context: context,
+                builder: (_) => const ChampionSpotlightDialog(initialRank: 1),
+              );
+            },
+            child: const Text('Feature'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -290,129 +386,6 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyBookingCard(int rank) {
-    final palette = _paletteFor(rank);
-    final String priceLabel = rank == 1 ? '100 KES' : '50 KES';
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.gradientStart, palette.gradientEnd],
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.hero),
-        border: Border.all(
-          color: palette.borderColor.withValues(alpha: 0.30),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: palette.glowColor.withValues(alpha: 0.12),
-            blurRadius: 24,
-            spreadRadius: -8,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.hero),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -60,
-              top: -60,
-              child: IgnorePointer(
-                child: Container(
-                  width: 200,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        palette.rankTextColor.withValues(alpha: 0.26),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: GlassMosaicOverlay(
-                variant: rank,
-                theme: palette.mosaicTheme,
-                primaryTint: palette.rankTextColor,
-                opacityMultiplier: 0.45,
-                density: 0.7,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 62,
-                    height: 62,
-                    decoration: BoxDecoration(
-                      color: palette.rankTextColor.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: palette.rankTextColor.withValues(alpha: 0.24),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.add_a_photo_rounded,
-                      color: palette.rankTextColor,
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    "SPOTLIGHT #$rank OPEN",
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      color: palette.rankTextColor,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    "Feature your song, game, or project globally for 24h!",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppFonts.body,
-                      color: AppColors.textSecondary,
-                      fontSize: 12.5,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SquadPrimaryButton(
-                    label: "Book spotlight #$rank ($priceLabel)",
-                    trailingIcon: Icons.arrow_outward_rounded,
-                    height: 48,
-                    colors: [palette.rankTextColor, palette.borderColor],
-                    onPressed: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (_) =>
-                            ChampionSpotlightDialog(initialRank: rank),
-                      );
-                    },
                   ),
                 ],
               ),
@@ -517,10 +490,7 @@ class ChampionSpotlightCard extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: inner,
-        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(18), child: inner),
       ),
     );
   }
@@ -582,11 +552,11 @@ class ChampionSpotlightCard extends StatelessWidget {
     final palette = _paletteFor(rank);
 
     final String extractedName = PulseAnalyticsService.extractNickname(data);
-    final String winnerHandle = extractedName.isNotEmpty
+    final String winnerHandle = extractedName.isUsable
         ? extractedName
-        : (data?['winnerHandle'] as String? ?? 'Squad Member');
+        : (data?['winnerHandle'] as String?).orPlaceholder('Squad Member');
     final String country = (data?['country'] as String? ?? 'XX').toUpperCase();
-    final String shoutout = data?['shoutout'] as String? ?? '';
+    final String shoutout = (data?['shoutout'] as String?).orPlaceholder('');
 
     final String? projectImageUrl =
         data?['projectImageUrl'] as String? ?? data?['imageUrl'] as String?;
@@ -713,7 +683,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                           '${countryFlagBuilder(country)} $country',
                           style: TextStyle(
                             color: palette.rankTextColor,
-                            fontSize: 10,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -724,30 +694,34 @@ class ChampionSpotlightCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildProjectImage(
-                          projectImageUrl, palette.rankTextColor),
+                        projectImageUrl,
+                        palette.rankTextColor,
+                      ),
                       const SizedBox(width: 15),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (projectCategory != null) ...[
+                            if (projectCategory.isUsable) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: palette.rankTextColor
-                                      .withValues(alpha: 0.14),
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadii.pill),
+                                  color: palette.rankTextColor.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.pill,
+                                  ),
                                 ),
                                 child: Text(
-                                  projectCategory,
+                                  projectCategory!,
                                   style: TextStyle(
                                     color: palette.rankTextColor,
-                                    fontSize: 10,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -755,7 +729,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                               const SizedBox(height: 6),
                             ],
                             Text(
-                              projectTitle ?? '@$winnerHandle',
+                              projectTitle.orPlaceholder('@$winnerHandle'),
                               style: const TextStyle(
                                 fontFamily: AppFonts.display,
                                 color: Colors.white,
@@ -772,18 +746,18 @@ class ChampionSpotlightCard extends StatelessWidget {
                               '@$winnerHandle',
                               style: const TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 11.5,
+                                fontSize: 12,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (shoutout.isNotEmpty) ...[
+                            if (shoutout.isUsable) ...[
                               const SizedBox(height: 5),
                               Text(
                                 shoutout,
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 11.5,
+                                  fontSize: 12,
                                   height: 1.35,
                                 ),
                                 maxLines: 2,

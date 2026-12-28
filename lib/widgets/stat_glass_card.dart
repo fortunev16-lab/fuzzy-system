@@ -44,7 +44,10 @@ class StatGlassCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 16,
+                  ),
                   child: Column(
                     children: [
                       Icon(icon, color: accentColor, size: 28),
@@ -66,7 +69,7 @@ class StatGlassCard extends StatelessWidget {
                         label,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.5),
-                          fontSize: 10,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1,
                         ),

@@ -43,9 +43,16 @@ class SlidingBackground extends StatelessWidget {
                 ),
               ),
             ),
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return const SizedBox.shrink();
+            // Fade the artwork in once it has a frame, so screens that open
+            // later (for example the Collab board) never pop it in.
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded) return child;
+              return AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: const Duration(milliseconds: 460),
+                curve: Curves.easeOut,
+                child: child,
+              );
             },
           ),
         ),

@@ -18,7 +18,8 @@ class GlowSlider extends StatefulWidget {
   State<GlowSlider> createState() => _GlowSliderState();
 }
 
-class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateMixin {
+class _GlowSliderState extends State<GlowSlider>
+    with SingleTickerProviderStateMixin {
   double _position = 0.0;
   late double _maxScroll;
   bool _isDragging = false;
@@ -56,25 +57,35 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
             children: [
               // Progress Glow with Depth
               AnimatedContainer(
-                duration: _isDragging ? Duration.zero : const Duration(milliseconds: 300),
+                duration: _isDragging
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
                 width: _position + 72,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(36),
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: widget.isActive 
-                      ? [AppColors.danger, AppColors.danger.withValues(alpha: 0.7)]
-                      : [AppColors.cyanAccent, AppColors.cyanAccent.withValues(alpha: 0.7)],
+                    colors: widget.isActive
+                        ? [
+                            AppColors.danger,
+                            AppColors.danger.withValues(alpha: 0.7),
+                          ]
+                        : [
+                            AppColors.cyanAccent,
+                            AppColors.cyanAccent.withValues(alpha: 0.7),
+                          ],
                   ),
                 ),
               ),
               // Hint Text (Glassmorphism)
               Center(
                 child: Text(
-                  widget.isInitializing 
-                      ? "STABILIZING LINK..." 
-                      : (widget.isActive ? "SLIDE TO TERMINATE" : "SLIDE TO CONNECT"),
+                  widget.isInitializing
+                      ? "STABILIZING LINK..."
+                      : (widget.isActive
+                            ? "SLIDE TO TERMINATE"
+                            : "SLIDE TO CONNECT"),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
@@ -87,7 +98,8 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
               Positioned(
                 left: _position,
                 child: GestureDetector(
-                  onHorizontalDragStart: (_) => setState(() => _isDragging = true),
+                  onHorizontalDragStart: (_) =>
+                      setState(() => _isDragging = true),
                   onHorizontalDragUpdate: (details) {
                     if (widget.isInitializing) return;
                     setState(() {
@@ -99,10 +111,10 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
                   onHorizontalDragEnd: (details) {
                     setState(() => _isDragging = false);
                     if (widget.isInitializing) return;
-                    
+
                     if (widget.isActive) {
                       if (_position < _maxScroll * 0.4) {
-                        HapticFeedback.vibrate(); // Heavy vibration for termination
+                        HapticFeedback.mediumImpact(); // Crisp click for termination
                         widget.onToggle(false);
                       } else {
                         setState(() => _position = _maxScroll);
@@ -116,40 +128,49 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
                       }
                     }
                   },
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    padding: const EdgeInsets.all(4),
+                  child: AnimatedScale(
+                    scale: _isDragging ? 1.04 : 1.0,
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOutCubic,
                     child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Colors.white, Color(0xFFE0E0E0)],
+                      width: 72,
+                      height: 72,
+                      padding: const EdgeInsets.all(4),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Colors.white, Color(0xFFE0E0E0)],
+                          ),
+                          boxShadow: [
+                            // 3D Outer Shadow
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              offset: const Offset(4, 4),
+                              blurRadius: 8,
+                            ),
+                            // Top Highlight
+                            const BoxShadow(
+                              color: Colors.white,
+                              offset: Offset(-2, -2),
+                              blurRadius: 4,
+                            ),
+                          ],
                         ),
-                        boxShadow: [
-                          // 3D Outer Shadow
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            offset: const Offset(4, 4),
-                            blurRadius: 8,
+                        child: Center(
+                          child: Icon(
+                            widget.isInitializing
+                                ? Icons.sync
+                                : (widget.isActive
+                                      ? Icons.power_settings_new
+                                      : Icons.chevron_right),
+                            color: widget.isActive
+                                ? AppColors.danger
+                                : AppColors.cyanAccent,
+                            size: 32,
                           ),
-                          // Top Highlight
-                          const BoxShadow(
-                            color: Colors.white,
-                            offset: Offset(-2, -2),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(
-                          widget.isInitializing 
-                            ? Icons.sync 
-                            : (widget.isActive ? Icons.power_settings_new : Icons.chevron_right),
-                          color: widget.isActive ? AppColors.danger : AppColors.cyanAccent,
-                          size: 32,
                         ),
                       ),
                     ),
@@ -163,4 +184,3 @@ class _GlowSliderState extends State<GlowSlider> with SingleTickerProviderStateM
     );
   }
 }
-

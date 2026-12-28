@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'live_write.dart';
 import 'pulse_analytics_service.dart';
 
 /// One comment on an Explore spotlight. Stored at
@@ -37,10 +39,7 @@ class ExploreRatingSummary {
     this.myRating,
   });
 
-  const ExploreRatingSummary.empty()
-      : average = 0,
-        count = 0,
-        myRating = null;
+  const ExploreRatingSummary.empty() : average = 0, count = 0, myRating = null;
 }
 
 class ExploreEngagementService {
@@ -55,6 +54,26 @@ class ExploreEngagementService {
   static const String _ratingsMapCacheKey = 'explore_ratings_map_v1';
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
+
+  final Map<String, ValueNotifier<List<ExploreComment>>> _optimisticComments =
+      <String, ValueNotifier<List<ExploreComment>>>{};
+
+  /// Comments that were sent but are still on their way to Firebase.
+  ValueNotifier<List<ExploreComment>> optimisticComments(String promoId) {
+    return _optimisticComments.putIfAbsent(
+      promoId,
+      () => ValueNotifier<List<ExploreComment>>(const <ExploreComment>[]),
+    );
+  }
+
+  void _removeOptimisticComment(String promoId, String id) {
+    final ValueNotifier<List<ExploreComment>>? optimistic =
+        _optimisticComments[promoId];
+    if (optimistic == null) return;
+    optimistic.value = optimistic.value
+        .where((ExploreComment c) => c.id != id)
+        .toList();
+  }
 
   Future<String> currentUid() => PulseAnalyticsService().getDeviceId();
 
@@ -75,8 +94,9 @@ class ExploreEngagementService {
       if (raw == null || raw.isEmpty) return null;
       final dynamic decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      final num average =
-          decoded['average'] is num ? decoded['average'] as num : 0;
+      final num average = decoded['average'] is num
+          ? decoded['average'] as num
+          : 0;
       final num count = decoded['count'] is num ? decoded['count'] as num : 0;
       final dynamic my = decoded['myRating'];
       final int? myRating = my is num ? my.toInt() : null;
@@ -161,8 +181,11 @@ class ExploreEngagementService {
     } catch (_) {}
 
     try {
-      final DataSnapshot snap =
-          await _database.ref('leaderboard').child(uid).child('handle').get();
+      final DataSnapshot snap = await _database
+          .ref('leaderboard')
+          .child(uid)
+          .child('handle')
+          .get();
       final String? remote = snap.value?.toString().trim();
       if (remote != null && remote.isNotEmpty) return remote;
     } catch (_) {}
@@ -177,40 +200,42 @@ class ExploreEngagementService {
         .orderByChild('createdAt')
         .onValue
         .map((DatabaseEvent event) {
-      final List<ExploreComment> comments = <ExploreComment>[];
-      final dynamic raw = event.snapshot.value;
-      if (raw is Map) {
-        raw.forEach((dynamic key, dynamic value) {
-          if (value is! Map) return;
-          final dynamic text = value['text'];
-          final dynamic handle = value['handle'];
-          final dynamic uid = value['uid'];
-          if (text is! String || text.trim().isEmpty) return;
-          final String cleanHandle =
-              handle is String && handle.trim().isNotEmpty
+          final List<ExploreComment> comments = <ExploreComment>[];
+          final dynamic raw = event.snapshot.value;
+          if (raw is Map) {
+            raw.forEach((dynamic key, dynamic value) {
+              if (value is! Map) return;
+              final dynamic text = value['text'];
+              final dynamic handle = value['handle'];
+              final dynamic uid = value['uid'];
+              if (text is! String || text.trim().isEmpty) return;
+              final String cleanHandle =
+                  handle is String && handle.trim().isNotEmpty
                   ? handle.trim()
                   : 'Squad Member';
-          final dynamic created = value['createdAt'];
-          final int createdAt = created is num
-              ? created.toInt()
-              : int.tryParse(created?.toString() ?? '') ?? 0;
-          comments.add(ExploreComment(
-            id: key.toString(),
-            uid: uid?.toString() ?? '',
-            handle: cleanHandle,
-            text: text,
-            createdAt: createdAt,
-          ));
+              final dynamic created = value['createdAt'];
+              final int createdAt = created is num
+                  ? created.toInt()
+                  : int.tryParse(created?.toString() ?? '') ?? 0;
+              comments.add(
+                ExploreComment(
+                  id: key.toString(),
+                  uid: uid?.toString() ?? '',
+                  handle: cleanHandle,
+                  text: text,
+                  createdAt: createdAt,
+                ),
+              );
+            });
+            // Cache the live count (not the comment bodies) for offline display.
+            unawaited(_writeCommentCount(promoId, comments.length));
+          }
+          comments.sort(
+            (ExploreComment a, ExploreComment b) =>
+                b.createdAt.compareTo(a.createdAt),
+          );
+          return comments;
         });
-        // Cache the live count (not the comment bodies) for offline display.
-        unawaited(_writeCommentCount(promoId, comments.length));
-      }
-      comments.sort(
-        (ExploreComment a, ExploreComment b) =>
-            b.createdAt.compareTo(a.createdAt),
-      );
-      return comments;
-    });
   }
 
   Future<void> addComment(String promoId, String text) async {
@@ -223,47 +248,95 @@ class ExploreEngagementService {
     }
     final String uid = await currentUid();
     final String handle = await currentHandle(uid);
-    await _database
+    final DatabaseReference ref = _database
         .ref('explore_comments')
         .child(promoId)
-        .push()
-        .set(<String, Object>{
-      'uid': uid,
-      'handle': handle,
-      'text': trimmed,
-      'createdAt': ServerValue.timestamp,
-    });
+        .push();
+    final String id =
+        ref.key ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
+    final ExploreComment pending = ExploreComment(
+      id: id,
+      uid: uid,
+      handle: handle,
+      text: trimmed,
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    final ValueNotifier<List<ExploreComment>> optimistic = optimisticComments(
+      promoId,
+    );
+    optimistic.value = <ExploreComment>[
+      pending,
+      ...optimistic.value.where((ExploreComment c) => c.id != id),
+    ];
+    try {
+      await liveWrite((LiveWriteGuard guard) async {
+        guard.ensureActive();
+        await ref.set(<String, Object>{
+          'uid': uid,
+          'handle': handle,
+          'text': trimmed,
+          'createdAt': ServerValue.timestamp,
+        });
+      }, revert: () => ref.remove());
+    } catch (_) {
+      _removeOptimisticComment(promoId, id);
+      rethrow;
+    }
+    // The live stream takes over; drop the local copy shortly after.
+    Future<void>.delayed(
+      const Duration(seconds: 6),
+      () => _removeOptimisticComment(promoId, id),
+    );
   }
 
   Stream<ExploreRatingSummary> ratingStream(String promoId) async* {
     final ExploreRatingSummary? cached = await _readCachedSummary(promoId);
     if (cached != null) yield cached;
     final String uid = await currentUid();
-    yield* _database
-        .ref('explore_ratings')
-        .child(promoId)
-        .onValue
-        .map((DatabaseEvent event) {
-      final ExploreRatingSummary summary =
-          _parseRatings(event.snapshot.value, uid);
+    yield* _database.ref('explore_ratings').child(promoId).onValue.map((
+      DatabaseEvent event,
+    ) {
+      final ExploreRatingSummary summary = _parseRatings(
+        event.snapshot.value,
+        uid,
+      );
       unawaited(_writeCachedSummary(promoId, summary));
       return summary;
     });
   }
 
-  Future<void> setRating(String promoId, int rating) async {
+  Future<void> setRating(
+    String promoId,
+    int rating, {
+    int? previousRating,
+  }) async {
     if (rating < minRating || rating > maxRating) {
       throw RangeError.range(rating, minRating, maxRating, 'rating');
     }
     final String uid = await currentUid();
-    await _database
+    final DatabaseReference ratingRef = _database
         .ref('explore_ratings')
         .child(promoId)
-        .child(uid)
-        .set(<String, Object>{
-      'rating': rating,
-      'updatedAt': ServerValue.timestamp,
-    });
+        .child(uid);
+    await liveWrite(
+      (LiveWriteGuard guard) async {
+        guard.ensureActive();
+        await ratingRef.set(<String, Object>{
+          'rating': rating,
+          'updatedAt': ServerValue.timestamp,
+        });
+      },
+      revert: () async {
+        if (previousRating == null) {
+          await ratingRef.remove();
+        } else {
+          await ratingRef.set(<String, Object>{
+            'rating': previousRating,
+            'updatedAt': ServerValue.timestamp,
+          });
+        }
+      },
+    );
   }
 
   ExploreRatingSummary _parseRatings(dynamic raw, String uid) {

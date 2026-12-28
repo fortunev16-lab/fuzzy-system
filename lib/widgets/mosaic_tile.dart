@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'glass_mosaic_texture.dart';
+import 'tactile.dart';
 
 /// One reusable card surface built on the My Squad mosaic identity.
 ///
@@ -13,9 +13,10 @@ import 'glass_mosaic_texture.dart';
 /// 4. A soft top sheen and a thin specular top-edge line.
 /// 5. The child content, then a crisp 1px inner border.
 ///
-/// Pressing the tile scales it to [pressedScale] (0.98 by default) and lowers
-/// the shadow. No blur filters are used, so the widget stays cheap to paint.
-class MosaicTile extends StatefulWidget {
+/// Pressing the tile squashes it to [pressedScale] (0.98 by default) with a
+/// spring rebound and lowers the shadow. No blur filters are used, so the
+/// widget stays cheap to paint.
+class MosaicTile extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
@@ -69,33 +70,11 @@ class MosaicTile extends StatefulWidget {
     this.showHighlight = true,
   });
 
-  @override
-  State<MosaicTile> createState() => _MosaicTileState();
-}
-
-class _MosaicTileState extends State<MosaicTile> {
-  bool _pressed = false;
-
-  bool get _interactive => widget.onTap != null;
-
-  void _setPressed(bool value) {
-    if (!_interactive || _pressed == value || !mounted) return;
-    setState(() => _pressed = value);
-  }
-
-  void _handleTap() {
-    if (!_interactive) return;
-    HapticFeedback.selectionClick();
-    widget.onTap!.call();
-  }
-
-  List<BoxShadow> _shadows() {
-    final int level = widget.elevation.clamp(0, 3);
+  List<BoxShadow> _shadows(double press) {
+    final int level = elevation.clamp(0, 3);
     // Pressed: drop one level and fade the shadow so the tile feels pushed in.
-    final int effective = _pressed && _interactive
-        ? (level - 1).clamp(0, 3)
-        : level;
-    final double opacity = (_pressed && _interactive) ? 0.55 : 1.0;
+    final int effective = press > 0.5 ? (level - 1).clamp(0, 3) : level;
+    final double opacity = 1.0 - (1.0 - 0.55) * press;
 
     List<BoxShadow> base;
     switch (effective) {
@@ -113,20 +92,21 @@ class _MosaicTileState extends State<MosaicTile> {
     }
 
     final List<BoxShadow> out = base
-        .map((BoxShadow s) => BoxShadow(
-              color: s.color.withValues(alpha: s.color.a * opacity),
-              blurRadius: s.blurRadius,
-              spreadRadius: s.spreadRadius,
-              offset: s.offset,
-            ))
+        .map(
+          (BoxShadow s) => BoxShadow(
+            color: s.color.withValues(alpha: s.color.a * opacity),
+            blurRadius: s.blurRadius,
+            offset: s.offset,
+          ),
+        )
         .toList();
 
-    final Color? accent = widget.accent;
-    if (accent != null && effective >= 2) {
+    final Color? accentColor = accent;
+    if (accentColor != null && effective >= 2) {
       out.add(
         BoxShadow(
-          color: accent.withValues(
-            alpha: (widget.selected ? 0.24 : 0.10) * opacity,
+          color: accentColor.withValues(
+            alpha: (selected ? 0.24 : 0.10) * opacity,
           ),
           blurRadius: 24,
           spreadRadius: -6,
@@ -139,17 +119,16 @@ class _MosaicTileState extends State<MosaicTile> {
 
   @override
   Widget build(BuildContext context) {
-    final bool reduce = AppMotion.reduceMotion(context);
     final ThemeData theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
-    final Color accent = widget.accent ?? AppColors.cyanAccent;
-    final Color base = widget.baseColor ??
+    final Color accentColor = accent ?? AppColors.cyanAccent;
+    final Color base =
+        baseColor ??
         (isDark
             ? AppColors.navySurface.withValues(alpha: 0.94)
             : theme.colorScheme.surfaceContainerLow);
-    final BorderRadius radius = BorderRadius.circular(widget.borderRadius);
-    final double borderAlpha =
-        widget.selected ? 0.68 : (widget.elevation >= 3 ? 0.22 : 0.12);
+    final BorderRadius radius = BorderRadius.circular(borderRadius);
+    final double borderAlpha = selected ? 0.68 : (elevation >= 3 ? 0.22 : 0.12);
 
     final Widget surface = ClipRRect(
       borderRadius: radius,
@@ -172,16 +151,16 @@ class _MosaicTileState extends State<MosaicTile> {
               ),
             ),
           ),
-          if (widget.enableMosaic)
+          if (enableMosaic)
             Positioned.fill(
               child: GlassMosaicOverlay(
-                variant: widget.mosaicVariant,
-                primaryTint: widget.accent,
-                opacityMultiplier: widget.mosaicOpacity,
-                rightSideOnly: widget.rightSideOnly,
+                variant: mosaicVariant,
+                primaryTint: accent,
+                opacityMultiplier: mosaicOpacity,
+                rightSideOnly: rightSideOnly,
               ),
             ),
-          if (widget.showHighlight)
+          if (showHighlight)
             const Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -189,10 +168,7 @@ class _MosaicTileState extends State<MosaicTile> {
                 ),
               ),
             ),
-          Padding(
-            padding: widget.padding ?? AppSpacing.cardPadding,
-            child: widget.child,
-          ),
+          Padding(padding: padding ?? AppSpacing.cardPadding, child: child),
           // Crisp inner border.
           Positioned.fill(
             child: IgnorePointer(
@@ -200,14 +176,14 @@ class _MosaicTileState extends State<MosaicTile> {
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   border: Border.all(
-                    color: accent.withValues(alpha: borderAlpha),
-                    width: widget.selected ? 1.3 : 1,
+                    color: accentColor.withValues(alpha: borderAlpha),
+                    width: selected ? 1.3 : 1,
                   ),
                 ),
               ),
             ),
           ),
-          if (widget.showHighlight)
+          if (showHighlight)
             Positioned(
               top: 0,
               left: 18,
@@ -225,47 +201,37 @@ class _MosaicTileState extends State<MosaicTile> {
       ),
     );
 
-    Widget animated = AnimatedScale(
-      scale: (_pressed && _interactive && !reduce) ? widget.pressedScale : 1.0,
-      duration: reduce ? Duration.zero : AppMotion.short,
-      curve: AppMotion.easeOut,
-      child: AnimatedContainer(
-        duration: reduce ? Duration.zero : AppMotion.short,
-        curve: AppMotion.easeOut,
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: _shadows(),
-        ),
-        child: surface,
-      ),
+    final TactileSpec spec = pressedScale > 0.979 && pressedScale < 0.981
+        ? TactileSpec.card
+        : TactileSpec.fromScale(pressedScale, base: TactileSpec.card);
+
+    Widget tile = TactilePressable(
+      onTap: onTap,
+      enabled: onTap != null,
+      spec: spec,
+      semanticLabel: semanticLabel,
+      selected: selected,
+      excludeSemantics: semanticLabel != null,
+      hapticType: TactileHaptic.selection,
+      builder: (BuildContext context, double press) {
+        return RepaintBoundary(
+          child: Container(
+            width: width,
+            height: height,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: _shadows(press),
+            ),
+            child: surface,
+          ),
+        );
+      },
     );
 
-    if (_interactive) {
-      animated = Semantics(
-        button: true,
-        selected: widget.selected,
-        label: widget.semanticLabel,
-        excludeSemantics: widget.semanticLabel != null,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => _setPressed(true),
-            onTapUp: (_) => _setPressed(false),
-            onTapCancel: () => _setPressed(false),
-            onTap: _handleTap,
-            child: animated,
-          ),
-        ),
-      );
+    if (margin != null) {
+      tile = Padding(padding: margin!, child: tile);
     }
 
-    if (widget.margin != null) {
-      animated = Padding(padding: widget.margin!, child: animated);
-    }
-
-    return RepaintBoundary(child: animated);
+    return tile;
   }
 }

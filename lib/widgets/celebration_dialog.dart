@@ -140,11 +140,17 @@ class _CelebrationDialogState extends State<CelebrationDialog>
           style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
         const SizedBox(height: 22),
-        _buildTextField(_nameController, "Pick a Nickname...",
-            error: _nameError),
+        _buildTextField(
+          _nameController,
+          "Pick a Nickname...",
+          error: _nameError,
+        ),
         const SizedBox(height: 14),
-        _buildTextField(_taglineController, "Tagline: supp my bros...",
-            icon: Icons.chat_bubble_outline_rounded),
+        _buildTextField(
+          _taglineController,
+          "Tagline: supp my bros...",
+          icon: Icons.chat_bubble_outline_rounded,
+        ),
         const SizedBox(height: 22),
         SquadPrimaryButton(
           label: "SAVE PROFILE 🚀",
@@ -155,8 +161,12 @@ class _CelebrationDialogState extends State<CelebrationDialog>
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String hint,
-      {String? error, IconData? icon}) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint, {
+    String? error,
+    IconData? icon,
+  }) {
     return TextField(
       controller: controller,
       style: const TextStyle(color: Colors.white, fontSize: 14),
@@ -201,10 +211,10 @@ class _CelebrationDialogState extends State<CelebrationDialog>
     } else {
       if (mounted) {
         context.read<SyncProvider>().updateProfile(
-              handle: name,
-              tagline: tagline,
-              isFirstTime: true,
-            );
+          handle: name,
+          tagline: tagline,
+          isFirstTime: true,
+        );
       }
       setState(() => _step = 2);
     }
@@ -213,8 +223,9 @@ class _CelebrationDialogState extends State<CelebrationDialog>
   Widget _buildScarcityStep() {
     return Consumer<SyncProvider>(
       builder: (context, provider, child) {
-        final code =
-            provider.referralCode.isNotEmpty ? provider.referralCode : "...";
+        final code = provider.referralCode.isNotEmpty
+            ? provider.referralCode
+            : "...";
         return Column(
           key: const ValueKey(2),
           mainAxisSize: MainAxisSize.min,
@@ -279,7 +290,8 @@ class _CelebrationDialogState extends State<CelebrationDialog>
                 const link =
                     "https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk";
                 Share.share(
-                    "Yo! 🚀 Join the My Squad community and use my code [$code] to connect with us: $link");
+                  "Yo! 🚀 Join the My Squad community and use my code [$code] to connect with us: $link",
+                );
                 if (context.mounted) Navigator.pop(context);
               },
             ),

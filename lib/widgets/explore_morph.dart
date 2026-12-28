@@ -34,10 +34,10 @@ class ExploreMorphSource {
     required double cornerRadius,
   }) {
     final Size screen = MediaQuery.sizeOf(context);
-    final RenderObject? imageObject =
-        imageKey?.currentContext?.findRenderObject();
-    final RenderObject? titleObject =
-        titleKey?.currentContext?.findRenderObject();
+    final RenderObject? imageObject = imageKey?.currentContext
+        ?.findRenderObject();
+    final RenderObject? titleObject = titleKey?.currentContext
+        ?.findRenderObject();
 
     Rect imageRect;
     if (imageObject is RenderBox && imageObject.hasSize) {
@@ -114,10 +114,13 @@ class ExploreDetailMetrics {
     final MediaQueryData media = MediaQuery.of(context);
     final Size screen = media.size;
     final bool landscape = screen.width > screen.height;
-    final double gutter =
-        screen.width < 360 ? AppSpacing.pageXCompact : AppSpacing.pageX;
-    final double contentWidth =
-        math.min(screen.width - gutter * 2, maxContentWidth);
+    final double gutter = screen.width < 360
+        ? AppSpacing.pageXCompact
+        : AppSpacing.pageX;
+    final double contentWidth = math.min(
+      screen.width - gutter * 2,
+      maxContentWidth,
+    );
     final double contentLeft = (screen.width - contentWidth) / 2;
 
     double header = landscape
