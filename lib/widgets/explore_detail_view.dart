@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/explore_promo.dart';
+import '../services/explore_bookmarks_service.dart';
 import '../services/explore_engagement_service.dart';
 import '../services/quest_service.dart';
 import '../theme/app_theme.dart';
@@ -57,6 +58,7 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
   @override
   void initState() {
     super.initState();
+    unawaited(ExploreBookmarksService.instance.load());
     unawaited(QuestService.instance.noteEvent('explore'));
   }
 
@@ -192,7 +194,10 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                                   ),
                                 ],
                                 const SizedBox(height: 16),
-                                ExploreRatingSection(promoId: promo.id),
+                                ExploreRatingSection(
+                                  promoId: promo.id,
+                                  category: promo.category,
+                                ),
                                 const SizedBox(height: 10),
                                 BuilderFeedbackSection(
                                   promoId: promo.id,
@@ -337,7 +342,7 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
                               _badgeLabel(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: AppFonts.body,
                                 color: AppColors.cyanAccent,
                                 fontSize: 10.5,
@@ -380,6 +385,8 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
           child: _CommentsActionTile(promoId: _promo.id, onTap: _openComments),
         ),
         const SizedBox(width: 8),
+        Expanded(child: _SaveActionTile(promo: _promo)),
+        const SizedBox(width: 8),
         Expanded(
           child: _ActionTile(
             icon: Icons.ios_share_rounded,
@@ -400,6 +407,34 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
       trailingIcon: Icons.arrow_outward_rounded,
       height: 48,
       onPressed: hasLink ? _launchAd : null,
+    );
+  }
+}
+
+/// Saves or removes this listing from the local Explore Saved list.
+class _SaveActionTile extends StatelessWidget {
+  final ExplorePromo promo;
+
+  const _SaveActionTile({required this.promo});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ExploreBookmarksService.instance,
+      builder: (BuildContext context, Widget? _) {
+        final bool saved = ExploreBookmarksService.instance.isSaved(promo.id);
+        return _ActionTile(
+          icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          iconColor: saved ? AppColors.cyanAccent : AppColors.textSecondary,
+          label: saved ? 'Saved' : 'Save',
+          semanticLabel: saved
+              ? 'Remove from saved listings'
+              : 'Save this listing',
+          onTap: () => unawaited(
+            ExploreBookmarksService.instance.toggle(promo),
+          ),
+        );
+      },
     );
   }
 }

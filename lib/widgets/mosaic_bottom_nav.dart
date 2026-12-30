@@ -237,13 +237,17 @@ class _ActiveCapsule extends StatelessWidget {
     return ClipRRect(
       borderRadius: radius,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           borderRadius: radius,
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            stops: [0.0, 0.5, 1.0],
-            colors: [Color(0x3D2DD4E8), Color(0x2616B8A6), Color(0x146EE7CE)],
+            stops: const [0.0, 0.5, 1.0],
+            colors: [
+              AppColors.cyanAccent.withValues(alpha: 0.24),
+              AppColors.tealSoft.withValues(alpha: 0.15),
+              AppColors.mintAccent.withValues(alpha: 0.08),
+            ],
           ),
         ),
         child: Stack(
@@ -441,7 +445,7 @@ class _DockMosaicPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
     final double scale = dense ? 0.85 : 1.0;
-    const List<Color> tints = [AppColors.cyanAccent, AppColors.tealSoft];
+    final List<Color> tints = [AppColors.cyanAccent, AppColors.tealSoft];
 
     for (int i = 0; i < _tiles.length; i++) {
       final List<double> d = _tiles[i];

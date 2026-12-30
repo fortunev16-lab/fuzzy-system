@@ -683,15 +683,16 @@ class PulseAnalyticsService {
     return false;
   }
 
-  /// Live board for the whole community.
-  ///
-  /// With no [limit] the stream follows every member, so the ranks cover the
-  /// full list. With a [limit] it follows only the most recently active
-  /// members, which is useful for small previews.
-  Stream<DatabaseEvent> getLeaderboardStream({int? limit}) {
-    final DatabaseReference ref = _db.child('leaderboard');
-    if (limit == null) return ref.onValue;
-    return ref.orderByChild('last_active').limitToLast(limit).onValue;
+  /// Live board, limited to the top [limit] members by streak so the query
+  /// never downloads the whole community at once. Load the next page with a
+  /// larger [limit]. Needs an index on `leaderboard/streak`.
+  Stream<DatabaseEvent> getLeaderboardStream({int limit = 100}) {
+    final int safeLimit = limit < 1 ? 1 : limit;
+    return _db
+        .child('leaderboard')
+        .orderByChild('streak')
+        .limitToLast(safeLimit)
+        .onValue;
   }
 
   Future<void> ensureGlobalStatsInitialized() async {

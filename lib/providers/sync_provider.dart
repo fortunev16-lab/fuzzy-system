@@ -13,6 +13,7 @@ class SyncProvider with ChangeNotifier {
   bool _isInitializing = false;
   bool _isReady = false;
   bool _legalConsentGiven = false;
+  bool _isTermsModalOpen = false;
   bool _isOptimized = false;
   bool _celebrationShown = false;
   String _statusMessage = 'Standby';
@@ -33,10 +34,18 @@ class SyncProvider with ChangeNotifier {
   bool get isInitializing => _isInitializing;
   bool get isReady => _isReady;
   bool get legalConsentGiven => _legalConsentGiven;
+  bool get isTermsModalOpen => _isTermsModalOpen;
   bool get isOptimized => _isOptimized;
   bool get celebrationShown => _celebrationShown;
   String get statusMessage => _statusMessage;
   double get downloadProgress => _downloadProgress;
+
+  void setTermsModalOpen(bool open) {
+    if (_isTermsModalOpen != open) {
+      _isTermsModalOpen = open;
+      notifyListeners();
+    }
+  }
   String get handle => _handle;
   String get tagline => _tagline;
   int get memberCount => _memberCount;

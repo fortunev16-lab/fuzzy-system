@@ -55,7 +55,7 @@ class ExploreCategoryStyle {
           accent: Color(0xFFFFD58A),
         );
       default:
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.category_rounded,
           accent: AppColors.cyanAccent,
         );
@@ -157,7 +157,7 @@ class SquadTextTrailing extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppFonts.body,
                 color: AppColors.cyanAccent,
                 fontSize: 11.5,
@@ -165,7 +165,7 @@ class SquadTextTrailing extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               color: AppColors.cyanAccent,
               size: 15,
@@ -269,7 +269,7 @@ class ExploreImage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (frame == null)
-              const SquadSkeleton(
+              SquadSkeleton(
                 color: AppColors.surfaceRaised,
                 borderRadius: 0,
               ),

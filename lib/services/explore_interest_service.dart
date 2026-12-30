@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Local, on-device memory of what the user looks at on Explore.
 ///
 /// Scores are kept per category cluster and never leave the phone. Opening a
-/// listing adds 1 point; choosing a category adds 0.5. Clusters with a higher
-/// score move up on the Explore page.
+/// listing adds 1 point; choosing a category adds 0.5; rating a listing adds
+/// 2 points. Clusters with a higher score move up on the Explore page.
 class ExploreInterestService {
   ExploreInterestService._();
 
@@ -14,6 +14,9 @@ class ExploreInterestService {
 
   static const String _prefsKey = 'explore_interest_v1';
   static const double _maxScore = 30;
+  static const double categoryBoost = 0.5;
+  static const double openBoost = 1.0;
+  static const double ratingBoost = 2.0;
 
   final Map<String, double> _scores = <String, double>{};
   bool _loaded = false;

@@ -28,6 +28,7 @@ dependencies:
   share_plus: ^10.1.4
   webview_flutter: ^4.10.0
   image_picker: ^1.1.2
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -69,3 +70,4 @@ flutter:
     - assets/fonts/licenses/
     - assets/icon.png
     - assets/images/
+    - assets/sounds/

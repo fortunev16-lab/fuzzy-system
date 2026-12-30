@@ -171,24 +171,24 @@ class _MySquadSplashState extends State<MySquadSplash>
     final bool reduce = AppMotion.reduceMotion(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF05080F),
+      backgroundColor: AppColors.bgDeep,
       body: FadeTransition(
         opacity: _enterOpacity,
         child: Stack(
           children: [
-            // 1. Midnight Aurora vertical gradient background.
+            // 1. Palette vertical gradient background.
             Positioned.fill(
               child: Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0xFF0C1C35), // Top
-                      Color(0xFF101430), // Middle
-                      Color(0xFF05080F), // Bottom
+                      AppColors.deepNavy, // Top
+                      AppColors.navySurface, // Middle
+                      AppColors.bgDeep, // Bottom
                     ],
-                    stops: [0.0, 0.5, 1.0],
+                    stops: const [0.0, 0.5, 1.0],
                   ),
                 ),
               ),
@@ -200,7 +200,7 @@ class _MySquadSplashState extends State<MySquadSplash>
               left: -size.width * 0.15,
               child: _glowOrb(
                 diameter: size.width * 0.65,
-                color: const Color(0xFF2DD4E8).withValues(alpha: 0.14),
+                color: AppColors.cyanAccent.withValues(alpha: 0.14),
               ),
             ),
             Positioned(
@@ -208,7 +208,7 @@ class _MySquadSplashState extends State<MySquadSplash>
               right: -size.width * 0.20,
               child: _glowOrb(
                 diameter: size.width * 0.70,
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.10),
+                color: AppColors.purpleAccent.withValues(alpha: 0.10),
               ),
             ),
             Positioned(
@@ -216,7 +216,7 @@ class _MySquadSplashState extends State<MySquadSplash>
               left: -size.width * 0.15,
               child: _glowOrb(
                 diameter: size.width * 0.60,
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.14),
+                color: AppColors.cyanDeep.withValues(alpha: 0.14),
               ),
             ),
 
@@ -301,10 +301,10 @@ class _MySquadSplashState extends State<MySquadSplash>
 
                     // 6. Title and subtitle.
                     ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
+                      shaderCallback: (bounds) => LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.white, Color(0xFFA5F3FC)],
+                        colors: [Colors.white, AppColors.iceCyan],
                       ).createShader(bounds),
                       child: Text(
                         "MY SQUAD",
@@ -316,9 +316,9 @@ class _MySquadSplashState extends State<MySquadSplash>
                           color: Colors.white,
                           shadows: [
                             Shadow(
-                              color: const Color(
-                                0xFF2DD4E8,
-                              ).withValues(alpha: 0.35),
+                              color: AppColors.cyanAccent.withValues(
+                                alpha: 0.35,
+                              ),
                               blurRadius: 22,
                             ),
                           ],
@@ -333,7 +333,7 @@ class _MySquadSplashState extends State<MySquadSplash>
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: AppFonts.body,
                           color: AppColors.iceCyan,
                           fontSize: 15,
@@ -377,9 +377,9 @@ class _MySquadSplashState extends State<MySquadSplash>
                                     height: 4,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(2),
-                                      gradient: const LinearGradient(
+                                      gradient: LinearGradient(
                                         colors: [
-                                          Color(0xFF5FE3F2),
+                                          AppColors.iceCyan,
                                           AppColors.mintAccent,
                                         ],
                                       ),
@@ -504,7 +504,7 @@ class _MySquadSplashState extends State<MySquadSplash>
                       left: 0,
                       right: 0,
                       top: 256 + dyPoints,
-                      child: const Center(
+                      child: Center(
                         child: _StatusPill(
                           icon: Icons.auto_awesome_rounded,
                           iconColor: AppColors.mintAccent,

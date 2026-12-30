@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../app_info.dart';
 import '../providers/sync_provider.dart';
+import '../services/app_sounds.dart';
 import '../services/live_write.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_theme.dart';
@@ -85,9 +86,11 @@ class _AppFeedbackSheetState extends State<_AppFeedbackSheet> {
         const SnackBar(content: Text('Thanks. Your feedback was sent.')),
       );
       AppHaptics.success();
+      AppSounds.cue(AppSound.success);
     } catch (error) {
       debugPrint('SYSLOG: App feedback failed: $error');
       AppHaptics.warning();
+      AppSounds.cue(AppSound.error);
       if (!mounted) return;
       setState(() {
         _sending = false;

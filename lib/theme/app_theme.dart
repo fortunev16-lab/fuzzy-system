@@ -1,39 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_palette.dart';
 import 'app_typography.dart';
 
-/// Central color tokens for the My Squad "Midnight Aurora" design system.
-/// Deep ink surfaces, restrained glass borders and a single luminous accent.
+/// Central color tokens for the My Squad design system.
+/// Surfaces and accents follow the active [AppPalette], so one theme pick in
+/// the Me tab changes the whole app. Semantic colours (gold, danger, success)
+/// stay the same in every theme.
 class AppColors {
   const AppColors._();
 
-  // Deep navy surfaces (tonal ladder: bgDeep -> deepNavy -> navySurface -> cardSurface -> surfaceRaised)
-  static const Color deepNavy = Color(0xFF090E19);
-  static const Color navySurface = Color(0xFF101726);
-  static const Color cardSurface = Color(0xFF121B2D);
-  static const Color bgDeep = Color(0xFF05080F);
-  static const Color surfaceRaised = Color(0xFF1A2539);
+  static AppPalette get _palette => AppPaletteController.instance.value;
+
+  // Surfaces (tonal ladder: bgDeep -> deepNavy -> navySurface -> cardSurface -> surfaceRaised)
+  static Color get deepNavy => _palette.deepNavy;
+  static Color get navySurface => _palette.navySurface;
+  static Color get cardSurface => _palette.cardSurface;
+  static Color get bgDeep => _palette.bgDeep;
+  static Color get surfaceRaised => _palette.surfaceRaised;
 
   // Crisp borders and glass fills
-  static const Color borderLight = Color(0xFF334155);
-  static const Color borderSubtle = Color(0xFF1C2740);
+  static Color get borderLight => _palette.borderLight;
+  static Color get borderSubtle => _palette.borderSubtle;
   static const Color glassBorder = Color(0x1FFFFFFF); // 12% white
   static const Color glassFill = Color(0x0FFFFFFF); // 6% white
   static const Color highlight = Color(0x33FFFFFF); // 20% white
 
-  // Vibrant accents (signature palette)
-  static const Color cyanAccent = Color(0xFF2DD4E8);
-  static const Color cyanDeep = Color(0xFF0891B2);
-  static const Color skyAccent = Color(0xFF60B8FF);
-  static const Color iceCyan = Color(0xFF7CE7F5);
-  static const Color tealAccent = Color(0xFF16B8A6);
-  static const Color tealSoft = Color(0xFF2DD4BF);
-  static const Color mintAccent = Color(0xFF6EE7CE);
-  static const Color purpleAccent = Color(0xFF9B7BFF);
-  static const Color magentaAccent = Color(0xFFC026D3);
-  static const Color pinkAccent = Color(0xFFEC4899);
-  static const Color roseSoft = Color(0xFFF472B6);
+  // Theme accents (follow the active palette)
+  static Color get cyanAccent => _palette.cyanAccent;
+  static Color get cyanDeep => _palette.cyanDeep;
+  static Color get skyAccent => _palette.skyAccent;
+  static Color get iceCyan => _palette.iceCyan;
+  static Color get tealAccent => _palette.tealAccent;
+  static Color get tealSoft => _palette.tealSoft;
+  static Color get mintAccent => _palette.mintAccent;
+  static Color get purpleAccent => _palette.purpleAccent;
+  static Color get magentaAccent => _palette.magentaAccent;
+  static Color get pinkAccent => _palette.pinkAccent;
+  static Color get roseSoft => _palette.roseSoft;
+
+  // Fixed semantic accents (same meaning in every theme)
   static const Color goldAccent = Color(0xFFF5B04C);
   static const Color yellowAccent = Color(0xFFFACC15);
   static const Color amberSoft = Color(0xFFFFD58A);
@@ -52,33 +59,36 @@ class AppColors {
   static const Color textDisabled = Color(0xFF475569);
   static const Color textSubtle = Color(0xB8FFFFFF); // 72% white
 
-  // Gradients
-  static const LinearGradient navyGradient = LinearGradient(
-    colors: [Color(0xFF090E19), Color(0xFF101726)],
+  // Gradients (follow the active palette)
+  static LinearGradient get navyGradient => LinearGradient(
+    colors: [deepNavy, navySurface],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient tealGradient = LinearGradient(
-    colors: [Color(0xFF2DD4E8), Color(0xFF0EA5A0)],
+  static LinearGradient get tealGradient => LinearGradient(
+    colors: [cyanAccent, cyanDeep],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient purpleGoldGradient = LinearGradient(
-    colors: [Color(0xFF8B5CF6), Color(0xFFF59E0B)],
+  static LinearGradient get purpleGoldGradient => LinearGradient(
+    colors: [Color.lerp(purpleAccent, cyanAccent, 0.25)!, goldAccent],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF5FE3F2), Color(0xFF12A9C6)],
+  static LinearGradient get primaryGradient => LinearGradient(
+    colors: [iceCyan, cyanDeep],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient joinGradient = LinearGradient(
-    colors: [Color(0xFF5FE3F2), Color(0xFF0F94B8)],
+  static LinearGradient get joinGradient => LinearGradient(
+    colors: [
+      Color.lerp(cyanAccent, Colors.white, 0.15)!,
+      Color.lerp(cyanDeep, navySurface, 0.20)!,
+    ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -218,41 +228,60 @@ class AppGradients {
   const AppGradients._();
 
   /// Primary dark card surface, lit from the top left.
-  static const LinearGradient panel = LinearGradient(
+  static LinearGradient get panel => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF18243B), Color(0xFF101827), Color(0xFF0A111E)],
-    stops: [0.0, 0.55, 1.0],
+    colors: [
+      Color.lerp(AppColors.surfaceRaised, AppColors.navySurface, 0.45)!,
+      AppColors.cardSurface,
+      AppColors.deepNavy,
+    ],
+    stops: const [0.0, 0.55, 1.0],
   );
 
-  /// Community join hero: deep teal ink with an aurora lift.
-  static const LinearGradient wave = LinearGradient(
+  /// Community join hero: deep ink with an accent lift from the active palette.
+  static LinearGradient get wave => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0D3A46), Color(0xFF0C2536), Color(0xFF0B1426)],
-    stops: [0.0, 0.5, 1.0],
+    colors: [
+      Color.lerp(AppColors.cyanDeep, AppColors.navySurface, 0.35)!,
+      Color.lerp(AppColors.navySurface, AppColors.deepNavy, 0.45)!,
+      AppColors.deepNavy,
+    ],
+    stops: const [0.0, 0.5, 1.0],
   );
 
   /// Community join hero when the user is connected.
-  static const LinearGradient waveActive = LinearGradient(
+  static LinearGradient get waveActive => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF431B2A), Color(0xFF261428), Color(0xFF101426)],
-    stops: [0.0, 0.5, 1.0],
+    colors: [
+      Color.lerp(AppColors.navySurface, AppColors.purpleAccent, 0.35)!,
+      Color.lerp(AppColors.deepNavy, AppColors.purpleAccent, 0.16)!,
+      AppColors.deepNavy,
+    ],
+    stops: const [0.0, 0.5, 1.0],
   );
 
   /// Spotlight / premium feature surface.
-  static const LinearGradient spotlight = LinearGradient(
+  static LinearGradient get spotlight => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1B2440), Color(0xFF101829)],
+    colors: [
+      Color.lerp(AppColors.cardSurface, AppColors.cyanAccent, 0.08)!,
+      AppColors.navySurface,
+    ],
   );
 
   /// Soft aurora wash used behind section headers and empty states.
-  static const LinearGradient aurora = LinearGradient(
+  static LinearGradient get aurora => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2DD4E8), Color(0xFF6D5DF6), Color(0xFFEC4899)],
+    colors: [
+      AppColors.cyanAccent,
+      AppColors.purpleAccent,
+      AppColors.pinkAccent,
+    ],
   );
 
   /// Warm spotlight accent for creator content.
@@ -424,7 +453,7 @@ class AppTheme {
       letterSpacing: 0.1,
     );
 
-    const ColorScheme colorScheme = ColorScheme.dark(
+    final ColorScheme colorScheme = ColorScheme.dark(
       brightness: Brightness.dark,
       primary: AppColors.cyanAccent,
       onPrimary: AppColors.onAccent,
@@ -465,15 +494,15 @@ class AppTheme {
         horizontal: AppSpacing.md,
         vertical: 15,
       ),
-      border: const OutlineInputBorder(
+      border: OutlineInputBorder(
         borderRadius: AppRadii.chipRadius,
         borderSide: BorderSide(color: AppColors.borderSubtle, width: 1),
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: AppRadii.chipRadius,
         borderSide: BorderSide(color: AppColors.borderSubtle, width: 1),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: AppRadii.chipRadius,
         borderSide: BorderSide(color: AppColors.cyanAccent, width: 1.5),
       ),
@@ -636,7 +665,7 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: AppColors.cyanAccent,
         linearTrackColor: AppColors.borderSubtle,
         circularTrackColor: Colors.transparent,
@@ -707,7 +736,7 @@ class AppTheme {
         selectionColor: AppColors.cyanAccent.withValues(alpha: 0.3),
         selectionHandleColor: AppColors.cyanAccent,
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: Colors.transparent,
         type: BottomNavigationBarType.fixed,
         elevation: 0,

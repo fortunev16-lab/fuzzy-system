@@ -5,14 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
-import 'squad_sheet.dart';
-import 'tactile.dart';
 
 /// Calm notice strip for the top of the Hub.
 ///
-/// It replaces the old auto-scrolling pitch ticker. The strip shows one
-/// notice at a time and never moves on its own, so it respects reduced
-/// motion. Tapping it opens the full notices sheet.
+/// Notices play one at a time in a smooth loop. Each notice stays long enough
+/// to read in full, then slides away to the next one. Tapping does nothing.
 class HubNoticeStrip extends StatefulWidget {
   const HubNoticeStrip({super.key});
 
@@ -22,6 +19,8 @@ class HubNoticeStrip extends StatefulWidget {
 
 class _HubNoticeStripState extends State<HubNoticeStrip> {
   StreamSubscription<DatabaseEvent>? _sub;
+  Timer? _timer;
+  int _index = 0;
 
   static const List<String> _fallbackNotices = <String>[
     'Share your project with the community from Explore.',
@@ -35,6 +34,7 @@ class _HubNoticeStripState extends State<HubNoticeStrip> {
   @override
   void initState() {
     super.initState();
+    _scheduleNext();
     try {
       final DatabaseReference db = FirebaseDatabase.instance.ref();
       _sub = db
@@ -44,15 +44,12 @@ class _HubNoticeStripState extends State<HubNoticeStrip> {
             (DatabaseEvent event) {
               final List<String> fetched = _read(event.snapshot);
               if (fetched.isNotEmpty) {
-                if (mounted) setState(() => _notices = fetched);
+                _setNotices(fetched);
               } else {
                 _loadBackup(db);
               }
             },
-            onError: (_) {
-              if (mounted)
-                setState(() => _notices = List<String>.from(_fallbackNotices));
-            },
+            onError: (_) => _setNotices(_fallbackNotices),
           );
     } catch (_) {}
   }
@@ -64,16 +61,10 @@ class _HubNoticeStripState extends State<HubNoticeStrip> {
         .then((DataSnapshot snapshot) {
           final List<String> fetched = _read(snapshot);
           if (!mounted) return;
-          setState(() {
-            _notices = fetched.isNotEmpty
-                ? fetched
-                : List<String>.from(_fallbackNotices);
-          });
+          _setNotices(fetched.isNotEmpty ? fetched : _fallbackNotices);
         })
         .catchError((_) {
-          if (mounted) {
-            setState(() => _notices = List<String>.from(_fallbackNotices));
-          }
+          _setNotices(_fallbackNotices);
         });
   }
 
@@ -108,224 +99,151 @@ class _HubNoticeStripState extends State<HubNoticeStrip> {
     return fetched;
   }
 
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
+  void _setNotices(List<String> next) {
+    if (!mounted) return;
+    if (_sameNotices(_notices, next)) return;
+    setState(() {
+      _notices = List<String>.from(next);
+      _index = 0;
+    });
+    _scheduleNext();
   }
 
-  void _openNotices() {
-    showSquadSheet<void>(
-      context: context,
-      builder: (_) => _NoticesSheet(notices: _notices),
-    );
+  bool _sameNotices(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Longer notices stay up longer so they can be read in full.
+  Duration _dwellFor(String text) {
+    final int ms = (2500 + text.length * 55).clamp(4500, 12000);
+    return Duration(milliseconds: ms);
+  }
+
+  void _scheduleNext() {
+    _timer?.cancel();
+    if (!mounted || _notices.length <= 1) return;
+    final String current = _notices[_index % _notices.length];
+    _timer = Timer(_dwellFor(current), () {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _notices.length);
+      _scheduleNext();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _sub?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_notices.isEmpty) return const SizedBox.shrink();
-    final String first = _notices.first;
-    return Semantics(
-      button: true,
-      label: 'Notices. $first',
-      hint: 'Double tap to see all notices',
-      excludeSemantics: true,
-      child: TactilePressable(
-        onTap: _openNotices,
-        spec: TactileSpec.soft,
-        provideSemantics: false,
-        child: Container(
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xFF122A33), Color(0xFF111B2B)],
-            ),
-            border: Border.all(
-              color: AppColors.mintAccent.withValues(alpha: 0.18),
-              width: 1,
-            ),
-          ),
-          padding: const EdgeInsets.only(left: 8, right: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.mintAccent.withValues(alpha: 0.14),
-                ),
-                child: const Icon(
-                  Icons.campaign_rounded,
-                  color: AppColors.mintAccent,
-                  size: 14,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              const Text(
-                'NOTICES',
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  color: AppColors.mintAccent,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  first,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.body,
-                    color: AppColors.textPrimary,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
-                size: 18,
-              ),
-            ],
-          ),
+    final int safeIndex = _index % _notices.length;
+    final String current = _notices[safeIndex];
+    final bool reduce = AppMotion.reduceMotion(context);
+    // Two lines must fit at the user's text size, including large system text.
+    final double lineHeight =
+        MediaQuery.textScalerOf(context).scale(12) * 1.2;
+    final double noticeHeight = (lineHeight * 2).ceilToDouble() + 2;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF122A33), Color(0xFF111B2B)],
+        ),
+        border: Border.all(
+          color: AppColors.mintAccent.withValues(alpha: 0.18),
+          width: 1,
         ),
       ),
-    );
-  }
-}
-
-class _NoticesSheet extends StatelessWidget {
-  final List<String> notices;
-
-  const _NoticesSheet({required this.notices});
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.78,
-          ),
-          child: DecoratedBox(
+      padding: const EdgeInsets.only(left: 8, right: 12, top: 5, bottom: 5),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
             decoration: BoxDecoration(
-              color: AppColors.cardSurface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppRadii.sheet),
-              ),
-              border: Border.all(color: AppColors.glassBorder),
+              shape: BoxShape.circle,
+              color: AppColors.mintAccent.withValues(alpha: 0.14),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 10),
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(2),
+            child: Icon(
+              Icons.campaign_rounded,
+              color: AppColors.mintAccent,
+              size: 14,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            'NOTICES',
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              color: AppColors.mintAccent,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: SizedBox(
+              height: noticeHeight,
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: reduce
+                      ? Duration.zero
+                      : const Duration(milliseconds: 420),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (Widget? currentChild, List<Widget> previous) {
+                    return Stack(
+                      alignment: Alignment.centerLeft,
+                      children: <Widget>[
+                        ...previous,
+                        if (currentChild != null) currentChild,
+                      ],
+                    );
+                  },
+                  transitionBuilder: (Widget child, Animation<double> anim) {
+                    final Animation<Offset> slide = Tween<Offset>(
+                      begin: const Offset(0, 0.55),
+                      end: Offset.zero,
+                    ).animate(anim);
+                    return FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(position: slide, child: child),
+                    );
+                  },
+                  child: Align(
+                    key: ValueKey<String>('$safeIndex-${current.hashCode}'),
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      current,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.body,
+                        color: AppColors.textPrimary,
+                        fontSize: 12,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 8, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'NOTICES',
-                              style: textTheme.labelMedium?.copyWith(
-                                color: AppColors.mintAccent,
-                                fontSize: 10.5,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Community notices',
-                              style: textTheme.titleLarge?.copyWith(
-                                fontSize: 20,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Close notices',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
-                    itemCount: notices.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      return Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(AppRadii.chip),
-                          border: Border.all(color: AppColors.glassBorder),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.campaign_rounded,
-                              color: AppColors.mintAccent,
-                              size: 17,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                notices[index],
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 13.5,
-                                  height: 1.42,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

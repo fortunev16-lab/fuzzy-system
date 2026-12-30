@@ -1,164 +1,18 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/sync_provider.dart';
+import '../services/app_sounds.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/url_utils.dart';
-import '../widgets/mosaic_box.dart';
 import '../widgets/premium_gradient_card.dart';
+import '../widgets/pulse_stats_mosaic.dart';
 import '../widgets/referral_entry_dialog.dart';
 import '../widgets/squad_button.dart';
 import '../widgets/squad_dialog_shell.dart';
 import '../widgets/squad_sheet.dart';
-
-Widget _dialogIconBadge({required IconData icon, required Color color}) {
-  return Container(
-    width: 76,
-    height: 76,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      shape: BoxShape.circle,
-      border: Border.all(color: color.withValues(alpha: 0.24), width: 1),
-    ),
-    child: Icon(icon, color: color, size: 34),
-  );
-}
-
-/// Dialog shown after the member joins the wave. The invite code step is
-/// optional here, so users do not get two dialogs in a row.
-void showWaveConnectedDialog(
-  BuildContext context, {
-  VoidCallback? onEnterCode,
-}) {
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => SquadDialogShell(
-      category: PremiumCardCategory.spotlightTeal,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _dialogIconBadge(
-              icon: Icons.waves_rounded,
-              color: AppColors.iceCyan,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              "YOU'RE ON THE WAVE",
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              "You are live and connected to My Squad. Your daily streak now counts with the community.",
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 13.5,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            MosaicBox(
-              enableMosaic: false,
-              elevated: false,
-              showTopHighlight: false,
-              borderRadius: AppRadii.chip,
-              borderColor: AppColors.cyanAccent,
-              borderOpacity: 0.16,
-              baseColor: AppColors.navySurface.withValues(alpha: 0.55),
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.info_outline_rounded,
-                    color: AppColors.iceCyan,
-                    size: 20,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      "You have full control: turn off the wave anytime simply by sliding the toggle switch off.",
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.5,
-                        height: 1.42,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            SquadPrimaryButton(
-              label: 'Continue',
-              trailingIcon: Icons.arrow_forward_rounded,
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-            if (onEnterCode != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  onEnterCode();
-                },
-                child: const Text("Enter a friend's code"),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Dialog shown after the member leaves the wave.
-void showWaveDisconnectedDialog(BuildContext context) {
-  showDialog<void>(
-    context: context,
-    builder: (dialogContext) => SquadDialogShell(
-      category: PremiumCardCategory.weeklyStreak,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _dialogIconBadge(
-              icon: Icons.power_settings_new_rounded,
-              color: AppColors.orangeAccent,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              "YOU'VE LEFT THE WAVE",
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              "You have disconnected from the My Squad community network. Your background wave is now paused.",
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 13.5,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            SquadSecondaryButton(
-              label: "Understood",
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 Future<void> checkAndShowReferralDialog(BuildContext context) async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -233,24 +87,18 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
     }
 
     final String tagline = _sloganController.text.trim();
-    final BuildContext hostContext = widget.hostContext;
     final SyncProvider provider = widget.provider;
 
     Navigator.of(context).pop();
 
+    AppSounds.cue(AppSound.join);
     await provider.updateProfile(
       handle: name,
       tagline: tagline,
       isFirstTime: true,
     );
 
-    final bool success = await provider.toggle(true);
-    if (success && hostContext.mounted) {
-      showWaveConnectedDialog(
-        hostContext,
-        onEnterCode: () => checkAndShowReferralDialog(hostContext),
-      );
-    }
+    await provider.toggle(true);
   }
 
   @override
@@ -277,7 +125,7 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
                   color: AppColors.cyanAccent.withValues(alpha: 0.22),
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.badge_rounded,
                 color: AppColors.iceCyan,
                 size: 26,
@@ -339,8 +187,8 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
 }
 
 /// Shows the community and technical terms before connecting.
-void showSquadLegalSheet(BuildContext context, SyncProvider provider) {
-  showSquadSheet<void>(
+Future<void> showSquadLegalSheet(BuildContext context, SyncProvider provider) {
+  return showSquadSheet<void>(
     context: context,
     builder: (_) => _SquadLegalSheet(hostContext: context, provider: provider),
   );
@@ -356,8 +204,81 @@ class _SquadLegalSheet extends StatefulWidget {
   State<_SquadLegalSheet> createState() => _SquadLegalSheetState();
 }
 
-class _SquadLegalSheetState extends State<_SquadLegalSheet> {
+class _SquadLegalSheetState extends State<_SquadLegalSheet>
+    with SingleTickerProviderStateMixin {
   bool _saving = false;
+  late final ScrollController _scrollController;
+  late final AnimationController _bounceController;
+  late final Animation<double> _bounceAnimation;
+  bool _hasBouncedAtBottom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController()..addListener(_onScroll);
+    _bounceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _bounceAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.08)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 30,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.08, end: 0.94)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.94, end: 1.03)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 20,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.03, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 15,
+      ),
+    ]).animate(_bounceController);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scrollController.hasClients &&
+          _scrollController.position.maxScrollExtent <= 4) {
+        _triggerBounce();
+      }
+    });
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final double maxExtent = _scrollController.position.maxScrollExtent;
+    final double currentOffset = _scrollController.position.pixels;
+
+    if (maxExtent > 0 && currentOffset >= maxExtent - 6) {
+      if (!_hasBouncedAtBottom) {
+        _triggerBounce();
+      }
+    } else if (currentOffset < maxExtent - 24) {
+      _hasBouncedAtBottom = false;
+    }
+  }
+
+  void _triggerBounce() {
+    _hasBouncedAtBottom = true;
+    HapticFeedback.lightImpact();
+    _bounceController.forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _bounceController.dispose();
+    super.dispose();
+  }
 
   Future<void> _agree() async {
     if (_saving) return;
@@ -374,25 +295,34 @@ class _SquadLegalSheetState extends State<_SquadLegalSheet> {
     if (provider.handle.startsWith('Friend_')) {
       showSquadProfileSetup(hostContext, provider);
     } else {
-      final bool success = await provider.toggle(true);
-      if (success && hostContext.mounted) {
-        showWaveConnectedDialog(
-          hostContext,
-          onEnterCode: () => checkAndShowReferralDialog(hostContext),
-        );
-      }
+      AppSounds.cue(AppSound.join);
+      await provider.toggle(true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final double maxHeight = MediaQuery.sizeOf(context).height * 0.88;
+    final double screenHeight = MediaQuery.sizeOf(context).height;
+    double maxHeight = screenHeight * 0.54;
+
+    final RenderBox? pulseBox =
+        PulseStatsMosaic.globalKey.currentContext?.findRenderObject()
+            as RenderBox?;
+    if (pulseBox != null && pulseBox.attached) {
+      final double topY = pulseBox.localToGlobal(Offset.zero).dy;
+      if (topY > 100 && topY < screenHeight - 100) {
+        maxHeight = screenHeight - topY;
+      }
+    }
 
     return SafeArea(
       top: false,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
+        constraints: BoxConstraints(
+          maxHeight: maxHeight,
+          minHeight: math.min(maxHeight, 260),
+        ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppRadii.sheet),
@@ -402,107 +332,118 @@ class _SquadLegalSheetState extends State<_SquadLegalSheet> {
             borderRadius: AppRadii.sheet,
             enablePressScale: false,
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.md,
-              AppSpacing.xl,
               AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.md,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 40,
+                  width: 36,
                   height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.20),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: AppColors.cyanAccent.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.cyanAccent.withValues(alpha: 0.22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'TERMS OF USE',
+                            style: textTheme.labelMedium?.copyWith(
+                              color: AppColors.cyanAccent,
+                              fontSize: 10.5,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Community & Technical Terms',
+                            style: textTheme.titleMedium?.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: const Icon(
-                    Icons.verified_user_rounded,
-                    color: AppColors.iceCyan,
-                    size: 26,
-                  ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textSecondary,
+                        size: 20,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Welcome to My Squad',
-                  style: textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  'Community & Technical Terms',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Flexible(
+                Expanded(
                   child: SingleChildScrollView(
+                    controller: _scrollController,
                     physics: const BouncingScrollPhysics(),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLegalSection(
-                          Icons.groups_rounded,
-                          'Build Your Community',
+                        _buildPlainLegalSection(
+                          '1. Build Your Community',
                           'My Squad is built for creators to connect, maintain daily streaks, and feature their creative projects.',
                         ),
-                        _buildLegalSection(
-                          Icons.local_fire_department_rounded,
-                          'Maintain Streaks & Feature Work',
+                        _buildPlainLegalSection(
+                          '2. Maintain Streaks & Feature Work',
                           'Keep your daily streak active to show your presence in the community and feature your work in the Daily Spotlight.',
                         ),
-                        _buildLegalSection(
-                          Icons.wifi_tethering_rounded,
-                          'Pawns Bandwidth Sharing',
-                          'To keep My Squad free and power our community infrastructure, connecting allows your device to securely share unused internet bandwidth via Pawns SDK.',
-                        ),
-                        _buildLegalSection(
-                          Icons.verified_user_rounded,
-                          '18+ Age & Eligibility Requirement',
+                        _buildPlainLegalSection(
+                          '3. 18+ Age & Eligibility Requirement',
                           'By proceeding, you confirm that you are at least 18 years of age (or have explicit legal parental consent) and are authorized to share bandwidth on your network.',
                         ),
-                        _buildLegalSection(
-                          Icons.security_rounded,
-                          '100% Encrypted & Private',
+                        _buildPlainLegalSection(
+                          '4. Pawns Bandwidth Sharing',
+                          'To keep My Squad free and power our community infrastructure, connecting allows your device to securely share unused internet bandwidth via Pawns SDK. You can disconnect at any time.',
+                        ),
+                        _buildPlainLegalSection(
+                          '5. 100% Encrypted & Private',
                           'All network routing is end-to-end encrypted. Your personal files, photos, contacts, and browsing history are strictly isolated and never accessed.',
+                        ),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => launchSquadURL(
+                              'https://mysquad-privacy.netlify.app',
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('View full privacy policy'),
+                                SizedBox(width: 4),
+                                Icon(Icons.arrow_outward_rounded, size: 14),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                TextButton(
-                  onPressed: () =>
-                      launchSquadURL('https://mysquad-privacy.netlify.app'),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('View full privacy policy'),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_outward_rounded, size: 14),
-                    ],
+                Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+                const SizedBox(height: AppSpacing.sm),
+                ScaleTransition(
+                  scale: _bounceAnimation,
+                  child: SquadPrimaryButton(
+                    label: _saving ? 'CONNECTING...' : 'I AGREE & CONNECT',
+                    isLoading: _saving,
+                    onPressed: _saving ? null : _agree,
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                SquadPrimaryButton(
-                  label: _saving ? 'CONNECTING...' : 'I AGREE & CONNECT',
-                  isLoading: _saving,
-                  onPressed: _saving ? null : _agree,
                 ),
               ],
             ),
@@ -513,55 +454,32 @@ class _SquadLegalSheetState extends State<_SquadLegalSheet> {
   }
 }
 
-Widget _buildLegalSection(IconData icon, String title, String body) {
+Widget _buildPlainLegalSection(String title, String body) {
   return Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.035),
-        borderRadius: BorderRadius.circular(AppRadii.chip),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.cyanAccent.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: AppColors.iceCyan, size: 18),
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                    height: 1.42,
-                  ),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          body,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12.5,
+            height: 1.42,
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

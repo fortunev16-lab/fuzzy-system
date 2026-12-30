@@ -22,6 +22,9 @@ import android.net.Uri
 import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.content.getSystemService
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -239,6 +242,11 @@ class MainActivity : FlutterActivity() {
                     this@MainActivity.moveTaskToBack(true)
                     result.success(true)
                 }
+                "haptic" -> {
+                    val duration = (call.argument<Int>("duration") ?: 20).coerceIn(1, 200)
+                    val amplitude = (call.argument<Int>("amplitude") ?: 128).coerceIn(1, 255)
+                    result.success(vibrateDevice(duration, amplitude))
+                }
                 "sync_network_resource" -> {
                     val url = call.argument<String>("url") ?: ""
                     val path = call.argument<String>("path") ?: ""
@@ -249,6 +257,29 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun vibrateDevice(durationMs: Int, amplitude: Int): Boolean {
+        return try {
+            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs.toLong(), amplitude))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(durationMs.toLong())
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Haptics: vibration failed: ${e.message}")
+            false
         }
     }
 

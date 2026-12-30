@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/sync_provider.dart';
 import '../services/pulse_analytics_service.dart';
+import '../services/app_sounds.dart';
 import '../services/squad_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_haptics.dart';
@@ -47,6 +48,8 @@ class SquadUpSection extends StatefulWidget {
 class _SquadUpSectionState extends State<SquadUpSection> {
   String? _uid;
   Stream<String?>? _idStream;
+  bool _dialogOpen = false;
+  bool _uidError = false;
 
   @override
   void initState() {
@@ -55,7 +58,14 @@ class _SquadUpSectionState extends State<SquadUpSection> {
   }
 
   Future<void> _loadUid() async {
-    final String uid = await PulseAnalyticsService().getDeviceId();
+    if (_uidError && mounted) setState(() => _uidError = false);
+    String uid;
+    try {
+      uid = await PulseAnalyticsService().getDeviceId();
+    } catch (_) {
+      if (mounted) setState(() => _uidError = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _uid = uid;
@@ -71,46 +81,61 @@ class _SquadUpSectionState extends State<SquadUpSection> {
   }
 
   Future<void> _openCreateDialog() async {
+    if (_dialogOpen) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final SyncProvider provider = context.read<SyncProvider>();
     final String? uid = _uid;
     if (uid == null) return;
-    final bool? created = await showDialog<bool>(
-      context: context,
-      builder: (_) => _CreateSquadDialog(
-        uid: uid,
-        handle: provider.handle,
-        streak: provider.streak,
-      ),
-    );
-    if (created == true && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Squad created. Share the code with your friends.'),
-          ),
-        );
+    _dialogOpen = true;
+    try {
+      final bool? created = await showDialog<bool>(
+        context: context,
+        builder: (_) => _CreateSquadDialog(
+          uid: uid,
+          handle: provider.handle,
+          streak: provider.streak,
+        ),
+      );
+      if (created == true && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Squad created. Share the code with your friends.'),
+            ),
+          );
+      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
   Future<void> _openJoinDialog() async {
+    if (_dialogOpen) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final SyncProvider provider = context.read<SyncProvider>();
     final String? uid = _uid;
     if (uid == null) return;
-    final bool? joined = await showDialog<bool>(
-      context: context,
-      builder: (_) => _JoinSquadDialog(
-        uid: uid,
-        handle: provider.handle,
-        streak: provider.streak,
-      ),
-    );
-    if (joined == true && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Welcome to the squad.')));
+    _dialogOpen = true;
+    try {
+      final bool? joined = await showDialog<bool>(
+        context: context,
+        builder: (_) => _JoinSquadDialog(
+          uid: uid,
+          handle: provider.handle,
+          streak: provider.streak,
+        ),
+      );
+      if (joined == true && mounted) {
+        AppSounds.cue(AppSound.success);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Welcome to the squad.')),
+          );
+      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
@@ -120,7 +145,14 @@ class _SquadUpSectionState extends State<SquadUpSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_idStream == null || _uid == null)
+        if (_uidError && _uid == null)
+          _SquadMessageCard(
+            icon: Icons.cloud_off_rounded,
+            message: 'Could not load your squad right now.',
+            actionLabel: 'Try again',
+            onAction: _loadUid,
+          )
+        else if (_idStream == null || _uid == null)
           const _SquadLoadingCard()
         else
           StreamBuilder<String?>(
@@ -177,7 +209,7 @@ class _SquadUpSectionState extends State<SquadUpSection> {
                     color: AppColors.cyanAccent.withValues(alpha: 0.26),
                   ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.groups_rounded,
                   color: AppColors.cyanAccent,
                   size: 20,
@@ -271,13 +303,16 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   bool _cheering = false;
   bool _cheeredOptimistically = false;
   bool _leftOptimistically = false;
+  bool _dialogOpen = false;
+  bool _leavingStale = false;
+  bool _sharing = false;
+  bool _presenceRunning = false;
 
   @override
   void initState() {
     super.initState();
     _bind();
     _loadOpenState();
-    unawaited(_refreshPresence());
   }
 
   Future<void> _loadOpenState() async {
@@ -311,19 +346,25 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   }
 
   Future<void> _refreshPresence() async {
-    if (!mounted) return;
-    final SyncProvider provider = context.read<SyncProvider>();
-    // Wait for the saved handle and streak before writing them to the squad.
-    for (int i = 0; i < 16 && !provider.isReady; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
+    if (!mounted || _presenceRunning) return;
+    _presenceRunning = true;
+    try {
+      final SyncProvider provider = context.read<SyncProvider>();
+      // Wait for the saved handle and streak before writing them to the squad.
+      for (int i = 0; i < 16 && !provider.isReady; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (!mounted) return;
+      }
+      if (!provider.isReady) return;
+      await SquadService.instance.recordDailyCheckIn(
+        uid: widget.uid,
+        handle: provider.handle,
+        streak: provider.streak,
+        squadId: widget.squadId,
+      );
+    } finally {
+      _presenceRunning = false;
     }
-    if (!provider.isReady) return;
-    await SquadService.instance.recordDailyCheckIn(
-      uid: widget.uid,
-      handle: provider.handle,
-      streak: provider.streak,
-    );
   }
 
   void _maybeCheckIn() {
@@ -343,10 +384,16 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   }
 
   Future<void> _shareCode(Squad squad) async {
-    await Share.share(
-      'Join my squad "${squad.name}" on My Squad! Use squad code ${squad.code}.\n\n'
-      'Download: https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk',
-    );
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      await Share.share(
+        'Join my squad "${squad.name}" on My Squad! Use squad code ${squad.code}.\n\n'
+        'Download: https://github.com/fortunev16-lab/fuzzy-system/releases/download/main/Squad.Ke.apk',
+      );
+    } finally {
+      _sharing = false;
+    }
   }
 
   Future<void> _cheer(Squad squad) async {
@@ -374,6 +421,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
     } catch (error) {
       debugPrint('SYSLOG: Squad cheer failed: $error');
       AppHaptics.warning();
+      AppSounds.cue(AppSound.error);
       if (!mounted) return;
       setState(() => _cheeredOptimistically = false);
       ScaffoldMessenger.of(context)
@@ -387,6 +435,16 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   }
 
   Future<void> _confirmLeave(Squad squad) async {
+    if (_dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _confirmLeaveDialog(squad);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _confirmLeaveDialog(Squad squad) async {
     final bool? leave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -463,6 +521,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
       } catch (error) {
         debugPrint('SYSLOG: Squad leave failed: $error');
         AppHaptics.warning();
+        AppSounds.cue(AppSound.error);
         if (!mounted) return;
         setState(() => _leftOptimistically = false);
         ScaffoldMessenger.of(context)
@@ -479,33 +538,61 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   }
 
   Future<void> _openEditDialog(Squad squad) async {
-    final bool? saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => _EditSquadDialog(squad: squad, uid: widget.uid),
-    );
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Squad updated.')));
+    if (_dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final bool? saved = await showDialog<bool>(
+        context: context,
+        builder: (_) => _EditSquadDialog(squad: squad, uid: widget.uid),
+      );
+      if (saved == true && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Squad updated.')));
+      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
   Future<void> _openRemoveMembers(Squad squad) async {
-    final bool? removed = await showDialog<bool>(
-      context: context,
-      builder: (_) => _RemoveMemberDialog(squad: squad, uid: widget.uid),
-    );
-    if (removed == true && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Member removed from the squad.')),
-        );
+    if (_dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final bool? removed = await showDialog<bool>(
+        context: context,
+        builder: (_) => _RemoveMemberDialog(squad: squad, uid: widget.uid),
+      );
+      if (removed == true && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Member removed from the squad.')),
+          );
+      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
   Future<void> _leaveStale() async {
-    await SquadService.instance.leaveSquad(uid: widget.uid);
+    if (_leavingStale) return;
+    _leavingStale = true;
+    try {
+      await SquadService.instance.leaveSquad(uid: widget.uid);
+    } catch (error) {
+      debugPrint('SYSLOG: Squad clear failed: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not clear the squad. Check your connection.'),
+          ),
+        );
+    } finally {
+      _leavingStale = false;
+    }
   }
 
   @override
@@ -610,7 +697,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
                         color: AppColors.mintAccent.withValues(alpha: 0.26),
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.groups_rounded,
                       color: AppColors.mintAccent,
                       size: 20,
@@ -644,7 +731,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
                             '\u201c${squad.nickname}\u201d',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.mintAccent,
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
@@ -920,7 +1007,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
                             backgroundColor: Colors.white.withValues(
                               alpha: 0.07,
                             ),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
+                            valueColor: AlwaysStoppedAnimation<Color>(
                               AppColors.mintAccent,
                             ),
                           ),
@@ -936,7 +1023,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
                           excludeSemantics: true,
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.people_alt_rounded,
                                 color: AppColors.cyanAccent,
                                 size: 15,
@@ -1190,7 +1277,7 @@ class _MemberPill extends StatelessWidget {
           Container(
             width: 18,
             height: 18,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: AppColors.primaryGradient,
             ),
@@ -1256,7 +1343,7 @@ class _SquadLoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MosaicTile(
+    return MosaicTile(
       borderRadius: AppRadii.card,
       elevation: 1,
       accent: AppColors.cyanAccent,
@@ -1407,7 +1494,7 @@ class _CreateSquadDialogState extends State<_CreateSquadDialog> {
                       color: AppColors.cyanAccent.withValues(alpha: 0.26),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.groups_rounded,
                     color: AppColors.cyanAccent,
                     size: 22,
@@ -1667,7 +1754,7 @@ class _JoinSquadDialogState extends State<_JoinSquadDialog> {
                       color: AppColors.mintAccent.withValues(alpha: 0.26),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.group_add_rounded,
                     color: AppColors.mintAccent,
                     size: 22,

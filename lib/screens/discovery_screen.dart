@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/explore_promo.dart';
+import '../services/explore_bookmarks_service.dart';
 import '../services/explore_engagement_service.dart';
 import '../services/explore_interest_service.dart';
 import '../services/pulse_analytics_service.dart';
@@ -65,12 +67,10 @@ class _TopPick {
 ///
 /// Layout: a clean header with an on-demand search field, category chips
 /// with live counts, the Featured Spotlight carousel reserved for the 3 paid
-/// spotlight slots, then one cluster per category. Each cluster shows its
-/// listings in a grid and its top-rated picks (up to 3) in a carousel that
-/// matches Featured Spotlight. Right under Featured Spotlight, the first
-/// cluster shows its grid before its carousel, so two carousels never sit
-/// next to each other. Clusters open in the order of the user's interest on
-/// this device.
+/// spotlight slots, then one cluster per category. Each cluster opens with
+/// its top-rated picks (up to 3) in a carousel that matches Featured
+/// Spotlight, then its other listings in a grid. Clusters open in the order
+/// of the user's interest on this device.
 ///
 /// When a category is active or a search is running, the page switches to a
 /// focused results view: one calm grid. Every promo still appears only once.
@@ -165,7 +165,13 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     _heroPageController = PageController(viewportFraction: 0.92);
     _heroPageController.addListener(_onPageScroll);
     AppChrome.tabReselectTick.addListener(_onTabReselect);
+    ExploreBookmarksService.instance.addListener(_onBookmarksChanged);
+    unawaited(ExploreBookmarksService.instance.load());
     _loadFromPrefs();
+  }
+
+  void _onBookmarksChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onTabReselect() {
@@ -326,8 +332,12 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   void _selectCategory(String label) {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (label.toLowerCase().trim() != 'all') {
-      ExploreInterestService.instance.boost(label, amount: 0.5);
+    final String lowered = label.toLowerCase().trim();
+    if (lowered != 'all' && lowered != 'saved') {
+      ExploreInterestService.instance.boost(
+        label,
+        amount: ExploreInterestService.categoryBoost,
+      );
     }
     setState(() => _selectedCategory = label);
     if (_heroPageController.hasClients) {
@@ -373,7 +383,10 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     if (_detailOpen || !mounted) return;
     _detailOpen = true;
     FocusManager.instance.primaryFocus?.unfocus();
-    ExploreInterestService.instance.boost(source.promo.category);
+    ExploreInterestService.instance.boost(
+      source.promo.category,
+      amount: ExploreInterestService.openBoost,
+    );
     try {
       await showExploreDetailMorph(context, source);
     } finally {
@@ -395,6 +408,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   @override
   void dispose() {
+    ExploreBookmarksService.instance.removeListener(_onBookmarksChanged);
     AppChrome.tabReselectTick.removeListener(_onTabReselect);
     AppChrome.resetExploreDock();
     _heroPageController.removeListener(_onPageScroll);
@@ -674,18 +688,28 @@ class _DiscoveryPageState extends State<DiscoveryPage>
             final bool categoryActive =
                 _selectedCategory.toLowerCase() != 'all';
             final bool focusedMode = searching || categoryActive;
+            final bool savedMode = _selectedCategory == 'Saved';
 
-            final List<Map<String, dynamic>> filtered = items.where((item) {
-              final dynamic active = item['active'] ?? true;
-              if (active == false) return false;
-              final String cat = item['category'] as String? ?? 'all';
-              // Search covers all categories; browsing uses the tile.
-              if (!searching && !_matchesCategory(cat, _selectedCategory)) {
-                return false;
-              }
-              if (!_matchesSearch(item, query)) return false;
-              return true;
-            }).toList();
+            final List<Map<String, dynamic>> filtered;
+            if (savedMode) {
+              filtered = ExploreBookmarksService.instance.savedMaps
+                  .where((Map<String, dynamic> item) {
+                    return _matchesSearch(item, query);
+                  })
+                  .toList();
+            } else {
+              filtered = items.where((item) {
+                final dynamic active = item['active'] ?? true;
+                if (active == false) return false;
+                final String cat = item['category'] as String? ?? 'all';
+                // Search covers all categories; browsing uses the tile.
+                if (!searching && !_matchesCategory(cat, _selectedCategory)) {
+                  return false;
+                }
+                if (!_matchesSearch(item, query)) return false;
+                return true;
+              }).toList();
+            }
 
             final bool noMatches = filtered.isEmpty;
 
@@ -730,6 +754,15 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                 'count': count,
               };
             }).toList();
+            categoryTiles.insert(
+              math.min(1, categoryTiles.length),
+              <String, dynamic>{
+                'label': 'Saved',
+                'rawLabel': 'Saved',
+                'icon': Icons.bookmark_rounded,
+                'count': ExploreBookmarksService.instance.count,
+              },
+            );
 
             final double contentWidth =
                 math.min(screen.width, 840.0) - (gutter * 2);
@@ -749,8 +782,11 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                     ExploreGridCard.textBlockFor(context);
             final double gridAspect = gridTileWidth / gridTileHeight;
 
-            final String resultTitle =
-                searching ? 'Search results' : '$_selectedCategory listings';
+            final String resultTitle = searching
+                ? 'Search results'
+                : (savedMode
+                      ? 'Saved listings'
+                      : '$_selectedCategory listings');
             final String resultTrailing =
                 searching ? '${gridPromos.length} found' : 'Show all';
             final VoidCallback? resultTrailingTap =
@@ -987,6 +1023,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                         ),
                                         child: _buildNoMatchesBanner(
                                           searching: searching,
+                                          savedMode: savedMode,
                                         ),
                                       ),
                                     )
@@ -1010,6 +1047,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                       ),
                                       child: _buildNoMatchesBanner(
                                         searching: false,
+                                        savedMode: savedMode,
                                       ),
                                     ),
                                   )
@@ -1022,7 +1060,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                     gridColumns: gridColumns,
                                     gridAspect: gridAspect,
                                     railGap: railGap,
-                                    spotlightAbove: bookedSlots.isNotEmpty,
                                   ),
                                 // Small footer link for free promotions.
                                 SliverToBoxAdapter(
@@ -1370,7 +1407,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     required int gridColumns,
     required double gridAspect,
     required double railGap,
-    required bool spotlightAbove,
   }) {
     final List<Widget> slivers = <Widget>[];
 
@@ -1378,9 +1414,6 @@ class _DiscoveryPageState extends State<DiscoveryPage>
       final _ExploreCluster cluster = clusters[i];
       final ExploreCategoryStyle style = ExploreCategoryStyle.of(cluster.key);
       final bool hasCarousel = cluster.topPicks.isNotEmpty;
-      // Right under Featured Spotlight, the grid goes first so two carousels
-      // never sit next to each other.
-      final bool gridFirst = hasCarousel && spotlightAbove && i == 0;
 
       slivers.add(
         SliverToBoxAdapter(
@@ -1397,7 +1430,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         ),
       );
 
-      if (hasCarousel && !gridFirst) {
+      if (hasCarousel) {
         slivers.addAll(
           _buildClusterCarousel(
             cluster: cluster,
@@ -1417,18 +1450,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
             gridAspect: gridAspect,
             railGap: railGap,
             keyPrefix: 'cluster-${cluster.key}',
-            topPadding: hasCarousel && !gridFirst ? AppSpacing.md : 0,
-          ),
-        );
-      }
-
-      if (hasCarousel && gridFirst) {
-        slivers.addAll(
-          _buildClusterCarousel(
-            cluster: cluster,
-            bannerHeight: bannerHeight,
-            dense: dense,
-            topPadding: AppSpacing.lg,
+            topPadding: hasCarousel ? AppSpacing.md : 0,
           ),
         );
       }
@@ -1554,12 +1576,24 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     );
   }
 
-  Widget _buildNoMatchesBanner({required bool searching}) {
+  Widget _buildNoMatchesBanner({
+    required bool searching,
+    required bool savedMode,
+  }) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String query = _searchController.text.trim();
-    final String message = searching
-        ? 'No listings match "$query".'
-        : 'No listings in "$_selectedCategory" yet.';
+    final String message;
+    if (searching) {
+      message = savedMode
+          ? 'No saved listings match "$query". Try another word, or show all saved listings.'
+          : 'No listings match "$query". Try another word, or show all listings.';
+    } else if (savedMode) {
+      message =
+          'No saved listings yet. Open any listing and tap Save to keep it here.';
+    } else {
+      message =
+          'No listings in "$_selectedCategory" yet. Tap Show all to browse every category.';
+    }
 
     return MosaicTile(
       borderRadius: AppRadii.cardSmall,
@@ -1577,7 +1611,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           Expanded(
             child: Text(
               message,
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_sounds.dart';
 import '../services/collab_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
@@ -27,15 +28,15 @@ class _RoleStyle {
 _RoleStyle _roleStyle(String role) {
   switch (role) {
     case 'Designer':
-      return const _RoleStyle(AppColors.purpleAccent, Icons.brush_rounded);
+      return _RoleStyle(AppColors.purpleAccent, Icons.brush_rounded);
     case 'Developer':
-      return const _RoleStyle(AppColors.cyanAccent, Icons.code_rounded);
+      return _RoleStyle(AppColors.cyanAccent, Icons.code_rounded);
     case 'Tester':
       return const _RoleStyle(AppColors.orangeAccent, Icons.bug_report_rounded);
     case 'Marketer':
-      return const _RoleStyle(AppColors.roseSoft, Icons.campaign_rounded);
+      return _RoleStyle(AppColors.roseSoft, Icons.campaign_rounded);
     case 'Co-builder':
-      return const _RoleStyle(AppColors.mintAccent, Icons.handshake_rounded);
+      return _RoleStyle(AppColors.mintAccent, Icons.handshake_rounded);
     default:
       return const _RoleStyle(AppColors.goldAccent, Icons.extension_rounded);
   }
@@ -148,7 +149,10 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
   }
 
   void _toast(String message, {bool error = false}) {
-    if (error) AppHaptics.warning();
+    if (error) {
+      AppHaptics.warning();
+      AppSounds.cue(AppSound.error);
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -188,6 +192,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
         contact: draft.contact,
         createdAt: draft.createdAt,
       );
+      AppSounds.cue(AppSound.success);
     } catch (error) {
       debugPrint('SYSLOG: Collab post failed: $error');
       if (!mounted) return;
@@ -313,6 +318,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
     if (!mounted) return;
     _toast('Contact copied: $clean');
     AppHaptics.success();
+    AppSounds.cue(AppSound.success);
   }
 
   @override
@@ -475,7 +481,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
   Widget _buildList() {
     final Stream<List<CollabPost>>? stream = _stream;
     if (stream == null) {
-      return const Center(
+      return Center(
         child: SizedBox(
           width: 20,
           height: 20,
@@ -829,7 +835,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
                           ),
                         ),
                       if (!liveOpen)
-                        const PopupMenuItem<String>(
+                        PopupMenuItem<String>(
                           value: 'reopen',
                           child: Text(
                             'Reopen post',
@@ -877,7 +883,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
               ),
               if (post.details.length > 150) ...[
                 const SizedBox(height: 4),
-                const Row(
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
@@ -904,7 +910,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
                 Container(
                   width: 24,
                   height: 24,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: AppColors.primaryGradient,
                   ),
@@ -969,7 +975,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
+                            Text(
                               'CONTACT',
                               style: TextStyle(
                                 color: AppColors.mintAccent,
@@ -1380,7 +1386,7 @@ class _CollabPostSheetState extends State<_CollabPostSheet> {
                           Container(
                             width: 24,
                             height: 24,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: AppColors.primaryGradient,
                             ),
@@ -1645,7 +1651,7 @@ class _CollabComposeDialogState extends State<_CollabComposeDialog> {
                       color: AppColors.purpleAccent.withValues(alpha: 0.26),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.handshake_rounded,
                     color: AppColors.purpleAccent,
                     size: 22,

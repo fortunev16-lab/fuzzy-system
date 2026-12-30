@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'live_write.dart';
 
@@ -39,6 +42,27 @@ class SquadCheer {
     required this.date,
     required this.createdAt,
   });
+
+  Map<String, dynamic> toRaw() => <String, dynamic>{
+    'fromUid': fromUid,
+    'fromHandle': fromHandle,
+    'emoji': emoji,
+    'date': date,
+    'createdAt': createdAt,
+  };
+
+  static SquadCheer fromRaw(Map<dynamic, dynamic> raw) {
+    final String handle = raw['fromHandle']?.toString().trim() ?? '';
+    return SquadCheer(
+      fromUid: raw['fromUid']?.toString() ?? '',
+      fromHandle: handle.isEmpty ? 'Member' : handle,
+      emoji: raw['emoji']?.toString() ?? '🔥',
+      date: raw['date']?.toString() ?? '',
+      createdAt: raw['createdAt'] is num
+          ? (raw['createdAt'] as num).toInt()
+          : 0,
+    );
+  }
 }
 
 /// A small team with a shared streak, a weekly check-in goal and a rank.
@@ -130,6 +154,29 @@ class Squad {
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
+
+  /// Serialises the squad for the local cache.
+  Map<String, dynamic> toRaw() => <String, dynamic>{
+    'name': name,
+    if (nickname.isNotEmpty) 'nickname': nickname,
+    'code': code,
+    'ownerUid': ownerUid,
+    'streak': streak,
+    'weekCount': weekCount,
+    'weeklyGoal': weeklyGoal,
+    'weekKey': weekKey,
+    'lastActiveDate': lastActiveDate,
+    'createdAt': createdAt,
+    'members': <String, dynamic>{
+      for (final SquadMember member in members)
+        member.uid: <String, dynamic>{
+          'handle': member.handle,
+          'streak': member.streak,
+          'joinedAt': member.joinedAt,
+          'lastCheckIn': member.lastCheckIn,
+        },
+    },
+  };
 }
 
 /// Squad Up: teams of 2 to 6 members with a shared streak and weekly goal.
@@ -150,6 +197,71 @@ class SquadService {
   static const int maxNickname = 20;
   static const List<int> goalOptions = <int>[7, 14, 21];
   static const List<String> cheerEmojis = <String>['🔥', '💪', '🎉', '✨', '👏'];
+
+  /// Local cache lifetime. Saved squad data shows at once, then refreshes.
+  static const Duration cacheTtl = Duration(hours: 24);
+  static const String _rankCacheKey = 'squad_ranking_v1';
+  static final Map<String, String> _checkInDone = <String, String>{};
+  static final Map<String, Future<void>> _checkInActive =
+      <String, Future<void>>{};
+  static final Map<String, String> _checkInActiveFp = <String, String>{};
+
+  static String _myIdKey(String uid) => 'squad_my_id_v1_$uid';
+  static String _squadKey(String squadId) => 'squad_doc_v1_$squadId';
+  static String _cheersKey(String squadId, String date) =>
+      'squad_cheers_v1_${squadId}_$date';
+
+  Future<void> _writeCache(String key, Object? data) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        key,
+        jsonEncode(<String, Object?>{
+          'ts': DateTime.now().millisecondsSinceEpoch,
+          'data': data,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<Object?> _readCache(String key) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return null;
+      final dynamic decoded = json.decode(raw);
+      if (decoded is! Map) return null;
+      final dynamic ts = decoded['ts'];
+      if (ts is! num) return null;
+      final int ageMs = DateTime.now().millisecondsSinceEpoch - ts.toInt();
+      if (ageMs > cacheTtl.inMilliseconds) return null;
+      return decoded['data'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _clearSquadCaches({
+    required String uid,
+    required String squadId,
+  }) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String cheersPrefix = 'squad_cheers_v1_${squadId}_';
+      final List<String> keys = prefs
+          .getKeys()
+          .where(
+            (String key) =>
+                key == _myIdKey(uid) ||
+                key == _squadKey(squadId) ||
+                key.startsWith(cheersPrefix),
+          )
+          .toList();
+      for (final String key in keys) {
+        await prefs.remove(key);
+      }
+    } catch (_) {}
+  }
 
   static String dateKey(DateTime day) {
     final String month = day.month.toString().padLeft(2, '0');
@@ -214,25 +326,53 @@ class SquadService {
   // Streams
   // ---------------------------------------------------------------------------
 
-  Stream<String?> mySquadIdStream(String uid) {
-    return _db.child('squad_members').child(uid).onValue.map((DatabaseEvent e) {
+  Stream<String?> mySquadIdStream(String uid) async* {
+    final Object? cached = await _readCache(_myIdKey(uid));
+    if (cached is String) {
+      yield cached.isEmpty ? null : cached;
+    }
+    yield* _db.child('squad_members').child(uid).onValue.map((DatabaseEvent e) {
       final dynamic value = e.snapshot.value;
       final String id = value?.toString().trim() ?? '';
+      unawaited(_writeCache(_myIdKey(uid), id));
       return id.isEmpty ? null : id;
     });
   }
 
-  Stream<Squad?> squadStream(String squadId) {
-    return _db.child('squads').child(squadId).onValue.map((DatabaseEvent e) {
+  Stream<Squad?> squadStream(String squadId) async* {
+    final Object? cached = await _readCache(_squadKey(squadId));
+    if (cached is Map) {
+      try {
+        yield Squad.fromRaw(squadId, Map<dynamic, dynamic>.from(cached));
+      } catch (_) {}
+    }
+    yield* _db.child('squads').child(squadId).onValue.map((DatabaseEvent e) {
       final dynamic raw = e.snapshot.value;
-      if (raw is! Map) return null;
-      return Squad.fromRaw(squadId, raw);
+      if (raw is! Map) {
+        unawaited(_writeCache(_squadKey(squadId), null));
+        return null;
+      }
+      final Squad squad = Squad.fromRaw(squadId, raw);
+      unawaited(_writeCache(_squadKey(squadId), squad.toRaw()));
+      return squad;
     });
   }
 
-  Stream<List<SquadCheer>> todayCheersStream(String squadId) {
+  Stream<List<SquadCheer>> todayCheersStream(String squadId) async* {
     final String today = dateKey(DateTime.now());
-    return _db.child('squad_cheers').child(squadId).onValue.map((
+    final String key = _cheersKey(squadId, today);
+    final Object? cached = await _readCache(key);
+    if (cached is List) {
+      final List<SquadCheer> saved = <SquadCheer>[];
+      for (final dynamic item in cached) {
+        if (item is Map) {
+          final SquadCheer cheer = SquadCheer.fromRaw(item);
+          if (cheer.date == today) saved.add(cheer);
+        }
+      }
+      if (saved.isNotEmpty) yield saved;
+    }
+    yield* _db.child('squad_cheers').child(squadId).onValue.map((
       DatabaseEvent e,
     ) {
       final List<SquadCheer> cheers = <SquadCheer>[];
@@ -258,12 +398,35 @@ class SquadService {
       cheers.sort(
         (SquadCheer a, SquadCheer b) => b.createdAt.compareTo(a.createdAt),
       );
+      unawaited(
+        _writeCache(
+          key,
+          cheers.map((SquadCheer c) => c.toRaw()).toList(),
+        ),
+      );
       return cheers;
     });
   }
 
-  Stream<List<Squad>> rankingStream() {
-    return _db.child('squads').limitToLast(100).onValue.map((DatabaseEvent e) {
+  Stream<List<Squad>> rankingStream() async* {
+    final Object? cached = await _readCache(_rankCacheKey);
+    if (cached is List) {
+      final List<Squad> saved = <Squad>[];
+      for (final dynamic item in cached) {
+        if (item is Map) {
+          try {
+            saved.add(Squad.fromRaw(item['id']?.toString() ?? '', item));
+          } catch (_) {}
+        }
+      }
+      if (saved.isNotEmpty) yield saved;
+    }
+    yield* _db
+        .child('squads')
+        .orderByChild('streak')
+        .limitToLast(100)
+        .onValue
+        .map((DatabaseEvent e) {
       final List<Squad> squads = <Squad>[];
       final dynamic raw = e.snapshot.value;
       if (raw is Map) {
@@ -282,6 +445,19 @@ class SquadService {
         if (byWeek != 0) return byWeek;
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
+      unawaited(
+        _writeCache(
+          _rankCacheKey,
+          squads
+              .map(
+                (Squad s) => <String, dynamic>{
+                  'id': s.id,
+                  ...s.toRaw(),
+                },
+              )
+              .toList(),
+        ),
+      );
       return squads;
     });
   }
@@ -444,9 +620,18 @@ class SquadService {
     }
 
     // Only now that the member is in the new squad, leave the old one.
-    await _leavePrevious(uid: uid, keepSquadId: squadId);
+    await _leavePrevious(
+      uid: uid,
+      keepSquadId: squadId,
+      knownPrevious: previous,
+    );
     await _db.child('squad_members').child(uid).set(squadId);
-    await recordDailyCheckIn(uid: uid, handle: cleanHandle, streak: streak);
+    await recordDailyCheckIn(
+      uid: uid,
+      handle: cleanHandle,
+      streak: streak,
+      squadId: squadId,
+    );
     return squadId;
   }
 
@@ -454,31 +639,41 @@ class SquadService {
   Future<void> _leavePrevious({
     required String uid,
     required String keepSquadId,
+    String? knownPrevious,
   }) async {
-    final DataSnapshot prevSnap = await _db
-        .child('squad_members')
-        .child(uid)
-        .get();
-    final String previous = prevSnap.value?.toString().trim() ?? '';
+    String previous = knownPrevious?.trim() ?? '';
+    if (knownPrevious == null) {
+      final DataSnapshot prevSnap = await _db
+          .child('squad_members')
+          .child(uid)
+          .get();
+      previous = prevSnap.value?.toString().trim() ?? '';
+    }
     if (previous.isEmpty || previous == keepSquadId) return;
     try {
-      await leaveSquad(uid: uid);
+      await _leaveKnownSquad(uid: uid, squadId: previous);
     } catch (error) {
       debugPrint('SYSLOG: Squad leave-old skipped: $error');
     }
   }
 
-  Future<void> leaveSquad({required String uid}) {
+  Future<void> leaveSquad({required String uid}) async {
+    final DataSnapshot memberSnap = await _db
+        .child('squad_members')
+        .child(uid)
+        .get();
+    final String squadId = memberSnap.value?.toString().trim() ?? '';
+    if (squadId.isEmpty) return;
+    await _leaveKnownSquad(uid: uid, squadId: squadId);
+  }
+
+  Future<void> _leaveKnownSquad({
+    required String uid,
+    required String squadId,
+  }) {
     Map<String, dynamic>? revertUpdates;
     return liveWrite(
       (LiveWriteGuard guard) async {
-        final DataSnapshot memberSnap = await _db
-            .child('squad_members')
-            .child(uid)
-            .get();
-        final String squadId = memberSnap.value?.toString().trim() ?? '';
-        if (squadId.isEmpty) return;
-
         final Map<String, dynamic> updates = <String, dynamic>{
           'squad_members/$uid': null,
         };
@@ -525,6 +720,7 @@ class SquadService {
         guard.ensureActive();
         revertUpdates = undo;
         await _db.root.update(updates);
+        unawaited(_clearSquadCaches(uid: uid, squadId: squadId));
       },
       revert: () async {
         final Map<String, dynamic>? undo = revertUpdates;
@@ -539,75 +735,111 @@ class SquadService {
     required String uid,
     required String handle,
     required int streak,
+    String? squadId,
   }) async {
     try {
-      final DataSnapshot memberSnap = await _db
-          .child('squad_members')
-          .child(uid)
-          .get();
-      final String squadId = memberSnap.value?.toString().trim() ?? '';
-      if (squadId.isEmpty) return;
-
       final DateTime now = DateTime.now();
       final String today = dateKey(now);
       final String week = weekKeyOf(now);
       final String cleanHandle = handle.trim().isEmpty
           ? 'Squad Member'
           : handle.trim();
+      String resolvedSquadId = squadId?.trim() ?? '';
+      if (resolvedSquadId.isEmpty) {
+        final DataSnapshot memberSnap = await _db
+            .child('squad_members')
+            .child(uid)
+            .get();
+        resolvedSquadId = memberSnap.value?.toString().trim() ?? '';
+      }
+      if (resolvedSquadId.isEmpty) return;
+
+      final String fingerprint =
+          '$resolvedSquadId|$today|$week|$cleanHandle|$streak';
+      if (_checkInDone[uid] == fingerprint) return;
+      final Future<void>? active = _checkInActive[uid];
+      if (active != null && _checkInActiveFp[uid] == fingerprint) {
+        await active;
+        return;
+      }
+
       final int nowMs = now.millisecondsSinceEpoch;
+      final String targetSquadId = resolvedSquadId;
+      final Future<void> task = () async {
+        final TransactionResult result = await _db
+            .child('squads')
+            .child(targetSquadId)
+            .runTransaction((Object? value) {
+              if (value == null || value is! Map) return Transaction.abort();
+              final Map<String, dynamic> map = Map<String, dynamic>.from(
+                value,
+              );
+              final Map<String, dynamic> members = map['members'] is Map
+                  ? Map<String, dynamic>.from(map['members'] as Map)
+                  : <String, dynamic>{};
+              if (!members.containsKey(uid)) return Transaction.abort();
 
-      await _db.child('squads').child(squadId).runTransaction((Object? value) {
-        if (value == null || value is! Map) return Transaction.abort();
-        final Map<String, dynamic> map = Map<String, dynamic>.from(value);
-        final Map<String, dynamic> members = map['members'] is Map
-            ? Map<String, dynamic>.from(map['members'] as Map)
-            : <String, dynamic>{};
-        if (!members.containsKey(uid)) return Transaction.abort();
+              final Map<String, dynamic> previous = members[uid] is Map
+                  ? Map<String, dynamic>.from(members[uid] as Map)
+                  : <String, dynamic>{};
+              final int joinedAt = previous['joinedAt'] is num
+                  ? (previous['joinedAt'] as num).toInt()
+                  : nowMs;
+              members[uid] = <String, dynamic>{
+                'handle': cleanHandle,
+                'streak': streak,
+                'joinedAt': joinedAt,
+                'lastCheckIn': today,
+              };
+              map['members'] = members;
 
-        final Map<String, dynamic> previous = members[uid] is Map
-            ? Map<String, dynamic>.from(members[uid] as Map)
-            : <String, dynamic>{};
-        final int joinedAt = previous['joinedAt'] is num
-            ? (previous['joinedAt'] as num).toInt()
-            : nowMs;
-        members[uid] = <String, dynamic>{
-          'handle': cleanHandle,
-          'streak': streak,
-          'joinedAt': joinedAt,
-          'lastCheckIn': today,
-        };
-        map['members'] = members;
-
-        final String last = map['lastActiveDate']?.toString() ?? '';
-        if (last != today) {
-          int nextStreak = 1;
-          if (last.isNotEmpty) {
-            final DateTime? prevDate = DateTime.tryParse(last);
-            if (prevDate != null) {
-              final int gap = DateTime(now.year, now.month, now.day)
-                  .difference(
-                    DateTime(prevDate.year, prevDate.month, prevDate.day),
-                  )
-                  .inDays;
-              if (gap == 1) {
-                final int current = map['streak'] is num
-                    ? (map['streak'] as num).toInt()
+              final String last = map['lastActiveDate']?.toString() ?? '';
+              if (last != today) {
+                int nextStreak = 1;
+                if (last.isNotEmpty) {
+                  final DateTime? prevDate = DateTime.tryParse(last);
+                  if (prevDate != null) {
+                    final int gap = DateTime(now.year, now.month, now.day)
+                        .difference(
+                          DateTime(
+                            prevDate.year,
+                            prevDate.month,
+                            prevDate.day,
+                          ),
+                        )
+                        .inDays;
+                    if (gap == 1) {
+                      final int current = map['streak'] is num
+                          ? (map['streak'] as num).toInt()
+                          : 0;
+                      nextStreak = current + 1;
+                    }
+                  }
+                }
+                map['streak'] = nextStreak;
+                map['lastActiveDate'] = today;
+                final int count =
+                    (map['weekKey']?.toString() == week &&
+                        map['weekCount'] is num)
+                    ? (map['weekCount'] as num).toInt()
                     : 0;
-                nextStreak = current + 1;
+                map['weekKey'] = week;
+                map['weekCount'] = count + 1;
               }
-            }
-          }
-          map['streak'] = nextStreak;
-          map['lastActiveDate'] = today;
-          final int count =
-              (map['weekKey']?.toString() == week && map['weekCount'] is num)
-              ? (map['weekCount'] as num).toInt()
-              : 0;
-          map['weekKey'] = week;
-          map['weekCount'] = count + 1;
+              return Transaction.success(map);
+            });
+        if (result.committed) _checkInDone[uid] = fingerprint;
+      }();
+      _checkInActive[uid] = task;
+      _checkInActiveFp[uid] = fingerprint;
+      try {
+        await task;
+      } finally {
+        if (identical(_checkInActive[uid], task)) {
+          _checkInActive.remove(uid);
+          _checkInActiveFp.remove(uid);
         }
-        return Transaction.success(map);
-      });
+      }
     } catch (error) {
       debugPrint('SYSLOG: Squad check-in skipped: $error');
     }

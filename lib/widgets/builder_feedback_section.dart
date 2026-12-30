@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../services/explore_engagement_service.dart';
+import '../services/app_sounds.dart';
 import '../services/feedback_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_haptics.dart';
@@ -25,7 +26,7 @@ class _FeedbackVisual {
 _FeedbackVisual _visualFor(String type) {
   switch (type) {
     case 'love':
-      return const _FeedbackVisual(
+      return _FeedbackVisual(
         Icons.favorite_rounded,
         AppColors.roseSoft,
         'Love it',
@@ -37,7 +38,7 @@ _FeedbackVisual _visualFor(String type) {
         'Bug',
       );
     default:
-      return const _FeedbackVisual(
+      return _FeedbackVisual(
         Icons.lightbulb_rounded,
         AppColors.cyanAccent,
         'Idea',
@@ -116,7 +117,7 @@ class BuilderFeedbackSection extends StatelessWidget {
                 color: AppColors.purpleAccent.withValues(alpha: 0.26),
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.rate_review_rounded,
               color: AppColors.purpleAccent,
               size: 17,
@@ -210,7 +211,7 @@ class _FeedbackCountBadgeState extends State<_FeedbackCountBadge> {
           ),
           child: Text(
             count == 1 ? '1 note' : '$count notes',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.purpleAccent,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
@@ -302,7 +303,10 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
   /// Shows a short message inside the sheet, where it cannot hide behind it.
   void _toast(String message, {bool error = false}) {
     _bannerTimer?.cancel();
-    if (error) AppHaptics.warning();
+    if (error) {
+      AppHaptics.warning();
+      AppSounds.cue(AppSound.error);
+    }
     if (!mounted) return;
     setState(() {
       _banner = message;
@@ -324,6 +328,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
     final int createdAt = DateTime.now().millisecondsSinceEpoch;
     _textController.clear();
     FocusScope.of(context).unfocus();
+    AppSounds.cue(AppSound.success);
     setState(() {
       _error = null;
       _notice = 'Thanks. Your note is live on the board.';
@@ -569,7 +574,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                               ),
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.rate_review_rounded,
                             color: AppColors.purpleAccent,
                             size: 19,
@@ -736,7 +741,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.check_circle_rounded,
                                       color: AppColors.mintAccent,
                                       size: 14,
@@ -745,7 +750,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                                     Expanded(
                                       child: Text(
                                         _notice!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: AppColors.mintAccent,
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
@@ -860,7 +865,8 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
           return _listMessage(
             icon: Icons.rate_review_outlined,
             title: 'No feedback yet',
-            body: 'Be the first to help this builder.',
+            body:
+                'Be the first to help this builder. Write a short note below and tap Send feedback.',
           );
         }
         final int loveCount = items
@@ -876,8 +882,10 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
             ? items
             : items.where((BuilderFeedback i) => i.type == _filter).toList();
         final String emptyText = _filter == 'love'
-            ? 'No love notes yet.'
-            : (_filter == 'bug' ? 'No bug reports yet.' : 'No ideas yet.');
+            ? 'No love notes yet. Switch to All to see every note.'
+            : (_filter == 'bug'
+                  ? 'No bug reports yet. Switch to All to see every note.'
+                  : 'No ideas yet. Switch to All to see every note.');
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
@@ -1185,7 +1193,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.reply_rounded,
                             size: 14,
                             color: AppColors.iceCyan,
@@ -1193,7 +1201,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                           const SizedBox(width: 4),
                           Text(
                             reply == null ? 'Reply' : 'Edit reply',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.iceCyan,
                               fontSize: 11.3,
                               fontWeight: FontWeight.w700,
@@ -1222,13 +1230,13 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.subdirectory_arrow_right_rounded,
                           size: 13,
                           color: AppColors.iceCyan,
                         ),
                         const SizedBox(width: 4),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Builder reply',
                             style: TextStyle(

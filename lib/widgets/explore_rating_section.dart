@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/explore_engagement_service.dart';
+import '../services/app_sounds.dart';
+import '../services/explore_interest_service.dart';
 import '../services/quest_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
@@ -14,8 +16,13 @@ import 'pressable_scale.dart';
 /// Keeps the existing real-time rating stream and save behaviour.
 class ExploreRatingSection extends StatefulWidget {
   final String promoId;
+  final String category;
 
-  const ExploreRatingSection({super.key, required this.promoId});
+  const ExploreRatingSection({
+    super.key,
+    required this.promoId,
+    this.category = '',
+  });
 
   @override
   State<ExploreRatingSection> createState() => _ExploreRatingSectionState();
@@ -42,7 +49,8 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
   @override
   void didUpdateWidget(covariant ExploreRatingSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.promoId != widget.promoId) {
+    if (oldWidget.promoId != widget.promoId ||
+        oldWidget.category != widget.category) {
       _ratingSub?.cancel();
       _ratingSub = null;
       _summary = const ExploreRatingSummary.empty();
@@ -135,6 +143,7 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
         } catch (error) {
           debugPrint('SYSLOG: Rating save failed: $error');
           AppHaptics.warning();
+          AppSounds.cue(AppSound.error);
           // A newer tap replaced this one; try that value instead.
           if (_queuedRating != null) continue;
           if (mounted) {
@@ -151,7 +160,18 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
           return;
         }
       }
-      if (savedAny && mounted) _snack('Rating saved');
+      if (savedAny) {
+        AppSounds.cue(AppSound.success);
+        if (widget.category.trim().isNotEmpty) {
+          unawaited(
+            ExploreInterestService.instance.boost(
+              widget.category,
+              amount: ExploreInterestService.ratingBoost,
+            ),
+          );
+        }
+        if (mounted) _snack('Rating saved');
+      }
     } finally {
       _sendingRating = false;
       if (_queuedRating != null && mounted) unawaited(_flushRating());
@@ -261,7 +281,7 @@ class _ExploreRatingSectionState extends State<ExploreRatingSection> {
                     ),
                     if (hasRatings && _myRating != null) ...[
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Your pick',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

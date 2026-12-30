@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_sounds.dart';
 import '../services/explore_engagement_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
@@ -188,7 +189,7 @@ class _ExploreCommentsListState extends State<ExploreCommentsList> {
                 ),
                 child: Text(
                   '$count',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: AppFonts.body,
                     color: AppColors.cyanAccent,
                     fontSize: 11.5,
@@ -449,9 +450,11 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
   Future<void> _send(String text) async {
     try {
       await ExploreEngagementService.instance.addComment(widget.promoId, text);
+      AppSounds.cue(AppSound.success);
     } catch (error) {
       debugPrint('SYSLOG: Comment post failed: $error');
       AppHaptics.warning();
+      AppSounds.cue(AppSound.error);
       if (!mounted) return;
       if (_controller.text.trim().isEmpty) _controller.text = text;
       setState(() {
@@ -534,7 +537,7 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: AppColors.borderSubtle,
                           ),
                         ),
@@ -546,7 +549,7 @@ class _ExploreCommentComposerState extends State<ExploreCommentComposer> {
                         ),
                         disabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: AppColors.borderSubtle,
                           ),
                         ),
@@ -709,7 +712,7 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.cyanAccent.withValues(alpha: 0.24),
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.forum_rounded,
               color: AppColors.cyanAccent,
               size: 22,
@@ -729,7 +732,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Start the conversation. Your comment shows up here for everyone.',
+            'Be the first to comment. Write a note in the box below.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppFonts.body,

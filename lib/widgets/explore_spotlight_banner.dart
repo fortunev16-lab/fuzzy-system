@@ -179,7 +179,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                     badge,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: AppFonts.body,
                                       color: AppColors.cyanAccent,
                                       fontSize: 10.5,
@@ -426,7 +426,7 @@ class ExplorePromoContactCard extends StatelessWidget {
                 color: AppColors.cyanAccent.withValues(alpha: 0.60),
               ),
             ),
-            child: const Text(
+            child: Text(
               'FREE PROMOTIONS',
               style: TextStyle(
                 fontFamily: AppFonts.body,

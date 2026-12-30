@@ -830,15 +830,15 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
       fillColor: AppColors.navySurface.withValues(alpha: 0.72),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        borderSide: const BorderSide(color: AppColors.borderSubtle, width: 1),
+        borderSide: BorderSide(color: AppColors.borderSubtle, width: 1),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        borderSide: const BorderSide(color: AppColors.borderSubtle, width: 1),
+        borderSide: BorderSide(color: AppColors.borderSubtle, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.chip),
-        borderSide: const BorderSide(color: AppColors.cyanAccent, width: 1.5),
+        borderSide: BorderSide(color: AppColors.cyanAccent, width: 1.5),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );

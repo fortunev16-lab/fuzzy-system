@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/leaderboard_entry.dart';
+import '../services/board_movement_service.dart';
 import '../services/pulse_analytics_service.dart';
 import '../services/squad_service.dart';
 import '../theme/app_chrome.dart';
@@ -22,6 +23,34 @@ import 'tactile.dart';
 /// Rows of the board shown on the main tab, below the podium (ranks 4 to 10).
 const int _mainListSize = 7;
 
+/// Members loaded per live page. "Load more" asks for the next page.
+const int _boardPageSize = 100;
+
+/// Live board data shared with the full board sheet.
+class _BoardFeed extends ChangeNotifier {
+  List<LeaderboardEntry> entries = const <LeaderboardEntry>[];
+  bool hasMore = false;
+  bool loadingMore = false;
+
+  void publish(List<LeaderboardEntry> next, {required bool hasMore}) {
+    entries = next;
+    this.hasMore = hasMore;
+    loadingMore = false;
+    notifyListeners();
+  }
+
+  void startLoading() {
+    loadingMore = true;
+    notifyListeners();
+  }
+
+  void stopLoading() {
+    if (!loadingMore) return;
+    loadingMore = false;
+    notifyListeners();
+  }
+}
+
 class LeaderboardSheet extends StatefulWidget {
   const LeaderboardSheet({super.key});
 
@@ -32,8 +61,11 @@ class LeaderboardSheet extends StatefulWidget {
 class _LeaderboardSheetState extends State<LeaderboardSheet>
     with AutomaticKeepAliveClientMixin {
   String? _myDeviceId;
+  Map<String, dynamic>? _myMember;
   String _selectedFilter = 'GLOBAL';
+  int _boardLimit = _boardPageSize;
   late Stream<DatabaseEvent> _leaderboardStream;
+  final _BoardFeed _feed = _BoardFeed();
   late final Stream<List<Squad>> _squadsStream =
       SquadService.instance.rankingStream();
   late final Stream<Map<String, int>> _questPointsStream =
@@ -43,6 +75,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   static Map<dynamic, dynamic>? _cachedMap;
   static bool _hasLoadedOnce = false;
   static DateTime? _lastCacheWrite;
+  static const Duration _cacheTtl = Duration(hours: 24);
 
   @override
   bool get wantKeepAlive => true;
@@ -52,8 +85,16 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     super.initState();
     _initId();
     _loadFromPrefs();
-    _leaderboardStream = PulseAnalyticsService().getLeaderboardStream();
+    unawaited(_loadMovement());
+    _leaderboardStream = PulseAnalyticsService().getLeaderboardStream(
+      limit: _boardLimit,
+    );
     AppChrome.tabReselectTick.addListener(_onTabReselect);
+  }
+
+  Future<void> _loadMovement() async {
+    await BoardMovementService.instance.load();
+    if (mounted) setState(() {});
   }
 
   void _onTabReselect() {
@@ -71,6 +112,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   void dispose() {
     AppChrome.tabReselectTick.removeListener(_onTabReselect);
     _scrollController.dispose();
+    _feed.dispose();
     super.dispose();
   }
 
@@ -118,9 +160,21 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
       final String? rawJson = prefs.getString('cached_leaderboard_json_v1');
       if (rawJson != null && rawJson.isNotEmpty && !_hasLoadedOnce) {
         final decoded = json.decode(rawJson);
-        if (decoded is Map && mounted) {
+        Map<dynamic, dynamic>? cached;
+        if (decoded is Map &&
+            decoded['ts'] is num &&
+            decoded['data'] is Map) {
+          final int ageMs = DateTime.now().millisecondsSinceEpoch -
+              (decoded['ts'] as num).toInt();
+          if (ageMs > _cacheTtl.inMilliseconds) return;
+          cached = Map<dynamic, dynamic>.from(decoded['data'] as Map);
+        } else if (decoded is Map) {
+          // Older cache format without a timestamp.
+          cached = Map<dynamic, dynamic>.from(decoded);
+        }
+        if (cached != null && mounted) {
           setState(() {
-            _cachedMap = Map<dynamic, dynamic>.from(decoded);
+            _cachedMap = cached;
           });
         }
       }
@@ -130,13 +184,17 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   Future<void> _saveToPrefs(Map<String, dynamic> map) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final String encoded = json.encode(map);
+      final String encoded = json.encode(<String, Object>{
+        'ts': DateTime.now().millisecondsSinceEpoch,
+        'data': map,
+      });
       await prefs.setString('cached_leaderboard_json_v1', encoded);
     } catch (_) {}
   }
 
   /// Keeps the last board in memory for an instant first paint. Writes to disk
   /// at most once every 30 seconds, because presence changes arrive often.
+  /// The saved board expires after 24 hours.
   void _rememberBoard(Map<dynamic, dynamic> raw) {
     _cachedMap = Map<dynamic, dynamic>.from(raw);
     _hasLoadedOnce = true;
@@ -152,6 +210,19 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   Future<void> _initId() async {
     final id = await PulseAnalyticsService().getDeviceId();
     if (mounted) setState(() => _myDeviceId = id);
+    // One small read of this device's own record, so "Your place" still shows
+    // when the member is outside the loaded top page.
+    try {
+      final DataSnapshot snap = await FirebaseDatabase.instance
+          .ref('leaderboard')
+          .child(id)
+          .get();
+      if (mounted && snap.value is Map) {
+        setState(
+          () => _myMember = Map<String, dynamic>.from(snap.value as Map),
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -247,7 +318,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
         title: const Text('How the board works'),
         content: const Text(
           'Squads count as one entry. Solo members keep their own place.\n\n'
-          'Entries rank by daily streak, then live presence, then name. Levels come from Daily Quest points.',
+          'Entries rank by daily streak, then live presence, then name. Levels come from Daily Quest points.\n\nArrows show how each place moved since last week.',
           style: TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,
@@ -318,6 +389,43 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   /// The board list: squads take one place each, members without a squad
   /// keep their own place. Every member on the board is ranked, and the full
   /// list opens in its own window so this tab stays calm.
+  void _retryBoard() {
+    _feed.stopLoading();
+    setState(() {
+      _leaderboardStream = PulseAnalyticsService().getLeaderboardStream(
+        limit: _boardLimit,
+      );
+    });
+    _initId();
+  }
+
+  /// Asks the live query for one more page of members.
+  void _loadMoreBoard() {
+    if (_feed.loadingMore) return;
+    _feed.startLoading();
+    setState(() {
+      _boardLimit += _boardPageSize;
+      _leaderboardStream = PulseAnalyticsService().getLeaderboardStream(
+        limit: _boardLimit,
+      );
+    });
+  }
+
+  /// Sends the fresh board to the full board sheet after this frame.
+  void _publishFeed(List<LeaderboardEntry> entries, bool hasMore) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _feed.publish(entries, hasMore: hasMore);
+    });
+  }
+
+  void _stopFeedLoading() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _feed.stopLoading();
+    });
+  }
+
   Widget _buildBoard() {
     final TextTheme textTheme = Theme.of(context).textTheme;
     return StreamBuilder<DatabaseEvent>(
@@ -325,21 +433,68 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
       builder: (context, snapshot) {
         final dynamic live = snapshot.data?.snapshot.value;
         if (live is Map) _rememberBoard(live);
+        if (snapshot.hasError) _stopFeedLoading();
 
         final Map<dynamic, dynamic>? effectiveMap =
             live is Map ? Map<dynamic, dynamic>.from(live) : _cachedMap;
 
         if (effectiveMap == null) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      color: AppColors.textMuted,
+                      size: 30,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Could not load the board. Check your connection.',
+                      style: textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _retryBoard,
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return _buildBoardSkeleton();
           }
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(40),
-              child: Text(
-                'No members yet. Be the first to join!',
-                style: textTheme.bodyMedium,
-                textAlign: TextAlign.center,
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.groups_rounded,
+                    color: AppColors.textMuted,
+                    size: 30,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No members on the board yet.',
+                    style: textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Connect on the Hub to take the first place.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
           );
@@ -358,13 +513,40 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
               builder: (context, pointsSnap) {
                 final Map<String, int> questPoints =
                     pointsSnap.data ?? const <String, int>{};
+                final Map<dynamic, dynamic> boardMap =
+                    Map<dynamic, dynamic>.from(effectiveMap);
+                final String? myUid = _myDeviceId;
+                final Map<String, dynamic>? myMember = _myMember;
+                if (myUid != null &&
+                    myUid.isNotEmpty &&
+                    myMember != null &&
+                    !boardMap.containsKey(myUid)) {
+                  boardMap[myUid] = myMember;
+                }
                 final List<LeaderboardEntry> entries = LeaderboardEntry.build(
-                  members: effectiveMap,
+                  members: boardMap,
                   squads: squads,
-                  myUid: _myDeviceId ?? '',
+                  myUid: myUid ?? '',
                   questPoints: questPoints,
                 );
-                return _fadeIn(_buildBoardContent(entries));
+                final Map<String, int> rankByKey = <String, int>{};
+                for (int i = 0; i < entries.length; i++) {
+                  rankByKey[entries[i].key] = i + 1;
+                }
+                BoardMovementService.instance.record(rankByKey);
+                final bool hasMore = live is Map && live.length >= _boardLimit;
+                final bool myInLive =
+                    live is Map &&
+                    myUid != null &&
+                    live.containsKey(myUid);
+                _publishFeed(entries, hasMore);
+                return _fadeIn(
+                  _buildBoardContent(
+                    entries,
+                    hasMore: hasMore,
+                    myInLive: myInLive,
+                  ),
+                );
               },
             );
           },
@@ -373,7 +555,11 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     );
   }
 
-  Widget _buildBoardContent(List<LeaderboardEntry> entries) {
+  Widget _buildBoardContent(
+    List<LeaderboardEntry> entries, {
+    required bool hasMore,
+    required bool myInLive,
+  }) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final List<LeaderboardEntry> filtered = entries
         .where((LeaderboardEntry e) => e.matchesCountry(_selectedFilter))
@@ -381,7 +567,11 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     final int kenyaCount =
         entries.where((LeaderboardEntry e) => e.matchesCountry('KE')).length;
 
-    final Widget chips = _buildFilterChips(entries.length, kenyaCount);
+    final Widget chips = _buildFilterChips(
+      entries.length,
+      kenyaCount,
+      hasMore: hasMore,
+    );
     if (filtered.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,6 +604,24 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
                     style: textTheme.bodyMedium,
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _selectedFilter == 'GLOBAL'
+                        ? 'Connect on the Hub to take the first place.'
+                        : 'Switch to Global to see everyone.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_selectedFilter != 'GLOBAL') ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _selectedFilter = 'GLOBAL'),
+                      child: const Text('Show Global'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -427,6 +635,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     final int lastRow = (firstRow + _mainListSize).clamp(0, filtered.length);
     final int myIndex = filtered.indexWhere((LeaderboardEntry e) => e.isMine);
     final bool pinMine = myIndex >= lastRow;
+    final bool meRankKnown =
+        !hasMore || myInLive || (myIndex >= 0 && filtered[myIndex].isSquad);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,38 +651,53 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
           const _SectionCaption('YOUR PLACE'),
           const SizedBox(height: 6),
           _LeaderboardRow(
-            rank: myIndex + 1,
+            rank: meRankKnown ? myIndex + 1 : null,
             entry: filtered[myIndex],
             index: myIndex,
+            movement: meRankKnown
+                ? BoardMovementService.instance.deltaFor(
+                    filtered[myIndex].key,
+                    myIndex + 1,
+                  )
+                : null,
           ),
           const SizedBox(height: AppSpacing.md),
         ],
         for (int i = firstRow; i < lastRow; i++)
-          _LeaderboardRow(rank: i + 1, entry: filtered[i], index: i),
+          _LeaderboardRow(
+            rank: i + 1,
+            entry: filtered[i],
+            index: i,
+            movement: BoardMovementService.instance.deltaFor(
+              filtered[i].key,
+              i + 1,
+            ),
+          ),
         if (filtered.length > lastRow) ...[
           const SizedBox(height: AppSpacing.sm),
           SquadSecondaryButton(
             label:
-                'View full board · ${filtered.length} ${filtered.length == 1 ? 'entry' : 'entries'}',
+                'View full board · ${filtered.length}${hasMore ? '+' : ''} ${filtered.length == 1 && !hasMore ? 'entry' : 'entries'}',
             icon: Icons.list_rounded,
             height: 46,
-            onPressed: () => _openFullBoard(entries),
+            onPressed: _openFullBoard,
           ),
         ],
       ],
     );
   }
 
-  Future<void> _openFullBoard(List<LeaderboardEntry> entries) {
+  Future<void> _openFullBoard() {
     return showSquadSheet<void>(
       context: context,
       builder: (_) => _FullBoardSheet(
-        entries: entries,
+        feed: _feed,
         initialFilter: _selectedFilter,
         onFilterChanged: (String filter) {
           if (!mounted) return;
           setState(() => _selectedFilter = filter);
         },
+        onLoadMore: _loadMoreBoard,
       ),
     );
   }
@@ -628,7 +853,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
                 color: AppColors.cyanAccent.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text(
+              child: Text(
                 'YOU',
                 style: TextStyle(
                   color: AppColors.cyanAccent,
@@ -672,7 +897,12 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
     );
   }
 
-  Widget _buildFilterChips(int globalCount, int kenyaCount) {
+  Widget _buildFilterChips(
+    int globalCount,
+    int kenyaCount, {
+    bool hasMore = false,
+  }) {
+    final String plus = hasMore ? '+' : '';
     final bool isGlobal = _selectedFilter == 'GLOBAL';
     final bool isKenya = _selectedFilter == 'KE' ||
         _selectedFilter == 'KEN' ||
@@ -696,7 +926,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
         child: Row(
           children: [
             _BoardFilterChip(
-              label: 'Global ($globalCount)',
+              label: 'Global ($globalCount$plus)',
               icon: Icons.public_rounded,
               selected: isGlobal,
               onTap: () {
@@ -705,7 +935,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
             ),
             const SizedBox(width: 8),
             _BoardFilterChip(
-              label: 'Kenya ($kenyaCount)',
+              label: 'Kenya ($kenyaCount$plus)',
               icon: Icons.flag_rounded,
               selected: isKenya,
               onTap: () {
@@ -814,14 +1044,19 @@ class _BoardFilterChip extends StatelessWidget {
 
 /// One row of the board. Used on the main tab and in the full board window.
 class _LeaderboardRow extends StatelessWidget {
-  final int rank;
+  /// Null when the member sits outside the loaded page, so the rank is unknown.
+  final int? rank;
   final LeaderboardEntry entry;
   final int index;
+
+  /// Places moved since last week. Positive is up, null is unknown.
+  final int? movement;
 
   const _LeaderboardRow({
     required this.rank,
     required this.entry,
     required this.index,
+    this.movement,
   });
 
   @override
@@ -830,8 +1065,15 @@ class _LeaderboardRow extends StatelessWidget {
     final Color accent = isMe
         ? AppColors.cyanAccent
         : (entry.isSquad ? AppColors.mintAccent : AppColors.purpleAccent);
-    final Color avatarColor = _avatarColorFor(entry.name, rank);
+    final Color avatarColor = _avatarColorFor(entry.name, rank ?? 0);
     final String levelTitle = entry.level.title;
+    final String rankLabel = rank == null ? '\u2014' : '#$rank';
+    final int? move = movement;
+    final String moveLabel = move == null || move == 0
+        ? ''
+        : (move > 0
+              ? ', up $move ${move == 1 ? 'place' : 'places'} from last week'
+              : ', down ${-move} ${-move == 1 ? 'place' : 'places'} from last week');
 
     return MosaicTile(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -840,26 +1082,49 @@ class _LeaderboardRow extends StatelessWidget {
       accent: accent,
       selected: isMe,
       mosaicVariant: index,
-      semanticLabel: 'Rank $rank, ${entry.name}, ${entry.streak} day streak',
+      semanticLabel: (rank == null
+              ? 'Your place, ${entry.name}, ${entry.streak} day streak'
+              : 'Rank $rank, ${entry.name}, ${entry.streak} day streak') +
+          moveLabel,
       onTap: () => _showMemberCard(context, rank, entry),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Row(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // Drop the level chip on tight rows and large text so nothing clips.
+          final double textScale = MediaQuery.textScalerOf(
+            context,
+          ).scale(1.0).clamp(1.0, 1.3);
+          final bool showLevel =
+              entry.points > 0 &&
+              constraints.maxWidth >= 290 + (textScale - 1) * 150;
+          return Row(
         children: [
           SizedBox(
-            width: 26,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Text(
-                '#$rank',
-                maxLines: 1,
-                style: TextStyle(
-                  color: isMe ? AppColors.cyanAccent : AppColors.textSecondary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            width: 32,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Text(
+                    rankLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isMe
+                          ? AppColors.cyanAccent
+                          : AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
-              ),
+                if (move != null && move != 0) ...[
+                  const SizedBox(height: 1),
+                  _MovementHint(delta: move),
+                ],
+              ],
             ),
           ),
           const SizedBox(width: 10),
@@ -940,7 +1205,7 @@ class _LeaderboardRow extends StatelessWidget {
               ],
             ),
           ),
-          if (entry.points > 0) ...[
+          if (showLevel) ...[
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
@@ -994,7 +1259,47 @@ class _LeaderboardRow extends StatelessWidget {
               ),
             ),
           ],
-        ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Small, quiet rank change since last week: an arrow and the place count.
+class _MovementHint extends StatelessWidget {
+  final int delta;
+
+  const _MovementHint({required this.delta});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool up = delta > 0;
+    final Color color = up ? AppColors.mintAccent : AppColors.coralAccent;
+    return ExcludeSemantics(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              up ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded,
+              size: 12,
+              color: color,
+            ),
+            Text(
+              '${delta.abs()}',
+              style: TextStyle(
+                color: color,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                height: 1.0,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1004,7 +1309,7 @@ class _LeaderboardRow extends StatelessWidget {
 /// row: country, level points, nickname, slogan and live status.
 Future<void> _showMemberCard(
   BuildContext context,
-  int rank,
+  int? rank,
   LeaderboardEntry entry,
 ) {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -1014,7 +1319,7 @@ Future<void> _showMemberCard(
       final TextTheme textTheme = Theme.of(sheetContext).textTheme;
       final bool hasCountry = entry.country.isNotEmpty && entry.country != 'XX';
       final bool isMe = entry.isMine;
-      final Color avatarColor = _avatarColorFor(entry.name, rank);
+      final Color avatarColor = _avatarColorFor(entry.name, rank ?? 0);
       return SafeArea(
         top: false,
         child: Padding(
@@ -1080,7 +1385,7 @@ Future<void> _showMemberCard(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              '${entry.isSquad ? 'SQUAD' : 'MEMBER'} · RANK #$rank',
+                              '${entry.isSquad ? 'SQUAD' : 'MEMBER'} · ${rank == null ? 'YOUR PLACE' : 'RANK #$rank'}',
                               style: textTheme.labelMedium?.copyWith(
                                 color: AppColors.cyanAccent,
                                 fontSize: 10.5,
@@ -1154,7 +1459,7 @@ Future<void> _showMemberCard(
                             : 'Offline',
                       ),
                       if (isMe)
-                        const _DetailChip(
+                        _DetailChip(
                           icon: Icons.person_rounded,
                           color: AppColors.cyanAccent,
                           label: 'This is you',
@@ -1175,7 +1480,7 @@ Future<void> _showMemberCard(
                     const SizedBox(height: 3),
                     Text(
                       '\u201c${entry.nickname}\u201d',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.mintAccent,
                         fontSize: 14,
                         fontStyle: FontStyle.italic,
@@ -1281,14 +1586,16 @@ Color _avatarColorFor(String handle, int rank) {
 /// The full board in its own window: search, filter and a lazy list of every
 /// squad and solo member.
 class _FullBoardSheet extends StatefulWidget {
-  final List<LeaderboardEntry> entries;
+  final _BoardFeed feed;
   final String initialFilter;
   final ValueChanged<String> onFilterChanged;
+  final VoidCallback onLoadMore;
 
   const _FullBoardSheet({
-    required this.entries,
+    required this.feed,
     required this.initialFilter,
     required this.onFilterChanged,
+    required this.onLoadMore,
   });
 
   @override
@@ -1302,6 +1609,7 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   bool _squadsOnly = false;
+  Timer? _saveTimer;
 
   @override
   void initState() {
@@ -1321,16 +1629,20 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
 
   void _onSearchChanged(String value) {
     setState(() => _query = value);
-    SharedPreferences.getInstance()
-        .then(
-          (SharedPreferences prefs) =>
-              prefs.setString(_searchPrefsKey, value.trim()),
-        )
-        .catchError((_) => false);
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), () {
+      SharedPreferences.getInstance()
+          .then(
+            (SharedPreferences prefs) =>
+                prefs.setString(_searchPrefsKey, value.trim()),
+          )
+          .catchError((_) => false);
+    });
   }
 
   @override
   void dispose() {
+    _saveTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -1343,15 +1655,26 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.feed,
+      builder: (BuildContext context, Widget? _) => _buildSheet(context),
+    );
+  }
+
+  Widget _buildSheet(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
     final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final List<LeaderboardEntry> byCountry = widget.entries
+    final List<LeaderboardEntry> entries = widget.feed.entries;
+    final bool hasMore = widget.feed.hasMore;
+    final bool loadingMore = widget.feed.loadingMore;
+    final String plus = hasMore ? '+' : '';
+    final List<LeaderboardEntry> byCountry = entries
         .where((LeaderboardEntry e) => e.matchesCountry(_filter))
         .where((LeaderboardEntry e) => !_squadsOnly || e.isSquad)
         .toList();
-    final int globalCount = widget.entries.length;
-    final int kenyaCount = widget.entries
+    final int globalCount = entries.length;
+    final int kenyaCount = entries
         .where((LeaderboardEntry e) => e.matchesCountry('KE'))
         .length;
     final String query = _query.trim().toLowerCase();
@@ -1491,14 +1814,14 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
                       child: Row(
                         children: [
                           _BoardFilterChip(
-                            label: 'Global ($globalCount)',
+                            label: 'Global ($globalCount$plus)',
                             icon: Icons.public_rounded,
                             selected: isGlobal,
                             onTap: () => _setFilter('GLOBAL'),
                           ),
                           const SizedBox(width: 8),
                           _BoardFilterChip(
-                            label: 'Kenya ($kenyaCount)',
+                            label: 'Kenya ($kenyaCount$plus)',
                             icon: Icons.flag_rounded,
                             selected: isKenya,
                             onTap: () => _setFilter('KE'),
@@ -1548,6 +1871,26 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
                                   style: textTheme.bodyMedium,
                                   textAlign: TextAlign.center,
                                 ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  query.isEmpty
+                                      ? 'Try another filter to see more people.'
+                                      : 'Try a shorter name, or clear the search.',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                if (query.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      _onSearchChanged('');
+                                    },
+                                    child: const Text('Clear search'),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1567,13 +1910,35 @@ class _FullBoardSheetState extends State<_FullBoardSheet> {
                               20,
                               bottomInset + 24,
                             ),
-                            itemCount: shown.length,
+                            itemCount: shown.length + (hasMore ? 1 : 0),
                             itemBuilder: (context, i) {
+                              if (i == shown.length) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: SquadSecondaryButton(
+                                    label: loadingMore
+                                        ? 'Loading...'
+                                        : 'Load more',
+                                    icon: loadingMore
+                                        ? null
+                                        : Icons.expand_more_rounded,
+                                    height: 46,
+                                    onPressed: loadingMore
+                                        ? null
+                                        : widget.onLoadMore,
+                                  ),
+                                );
+                              }
                               final int index = shown[i];
                               return _LeaderboardRow(
                                 rank: index + 1,
                                 entry: byCountry[index],
                                 index: index,
+                                movement: BoardMovementService.instance
+                                    .deltaFor(
+                                      byCountry[index].key,
+                                      index + 1,
+                                    ),
                               );
                             },
                           ),

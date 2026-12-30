@@ -45,9 +45,7 @@ class SquadPrimaryButton extends StatelessWidget {
                     ? LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors:
-                            colors ??
-                            const [Color(0xFF6FE8F5), Color(0xFF19AECB)],
+                        colors: colors ?? AppColors.primaryGradient.colors,
                       )
                     : null,
                 color: enabled ? null : AppColors.surfaceRaised,

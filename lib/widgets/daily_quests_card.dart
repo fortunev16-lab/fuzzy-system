@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/app_sounds.dart';
 import '../services/quest_service.dart';
 import '../theme/app_theme.dart';
 import 'mosaic_tile.dart';
@@ -22,14 +23,14 @@ _QuestVisual _visualFor(String questId) {
     case 'rate':
       return const _QuestVisual(Icons.star_rounded, AppColors.goldAccent);
     case 'share':
-      return const _QuestVisual(Icons.ios_share_rounded, AppColors.cyanAccent);
+      return _QuestVisual(Icons.ios_share_rounded, AppColors.cyanAccent);
     case 'feedback':
-      return const _QuestVisual(
+      return _QuestVisual(
         Icons.rate_review_rounded,
         AppColors.purpleAccent,
       );
     default:
-      return const _QuestVisual(Icons.explore_rounded, AppColors.mintAccent);
+      return _QuestVisual(Icons.explore_rounded, AppColors.mintAccent);
   }
 }
 
@@ -48,13 +49,23 @@ class _DailyQuestsCardState extends State<DailyQuestsCard>
   static const String _openKey = 'daily_quests_open_v1';
 
   bool _open = false;
+  bool _wasAllDone = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _wasAllDone = QuestService.instance.allDoneToday;
+    QuestService.instance.addListener(_onQuestsChanged);
     unawaited(QuestService.instance.ensureStarted());
     _loadOpenState();
+  }
+
+  /// A short chime when the last quest of the day lands.
+  void _onQuestsChanged() {
+    final bool allDone = QuestService.instance.allDoneToday;
+    if (allDone && !_wasAllDone) AppSounds.cue(AppSound.milestone);
+    _wasAllDone = allDone;
   }
 
   Future<void> _loadOpenState() async {
@@ -67,6 +78,7 @@ class _DailyQuestsCardState extends State<DailyQuestsCard>
 
   @override
   void dispose() {
+    QuestService.instance.removeListener(_onQuestsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -560,7 +572,7 @@ class _QuestRow extends StatelessWidget {
             AnimatedSwitcher(
               duration: reduce ? Duration.zero : AppMotion.fast,
               child: done
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_circle_rounded,
                       key: ValueKey<String>('done'),
                       color: AppColors.mintAccent,

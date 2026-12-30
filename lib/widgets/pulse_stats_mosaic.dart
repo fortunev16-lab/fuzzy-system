@@ -12,7 +12,9 @@ import 'tactile.dart';
 /// share entry. The header shows the streak and the week count. Tap it to
 /// open or close the week strip. Open state is kept between visits.
 class PulseStatsMosaic extends StatefulWidget {
-  const PulseStatsMosaic({super.key});
+  static final GlobalKey globalKey = GlobalKey();
+
+  PulseStatsMosaic({Key? key}) : super(key: key ?? globalKey);
 
   @override
   State<PulseStatsMosaic> createState() => _PulseStatsMosaicState();
@@ -209,7 +211,7 @@ class _PulseStatsMosaicState extends State<PulseStatsMosaic> {
                                         alpha: 0.08,
                                       ),
                                       valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
+                                          AlwaysStoppedAnimation<Color>(
                                             AppColors.mintAccent,
                                           ),
                                     ),
@@ -399,7 +401,7 @@ class _DayCell extends StatelessWidget {
                           size: 16,
                         )
                       : (day.done
-                            ? const Icon(
+                            ? Icon(
                                 Icons.check_rounded,
                                 color: AppColors.navySurface,
                                 size: 16,

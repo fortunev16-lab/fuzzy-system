@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_info.dart';
 import 'providers/sync_provider.dart';
+import 'services/app_sounds.dart';
 import 'services/payload_service.dart';
 import 'services/notification_service.dart';
 import 'services/pulse_analytics_service.dart';
@@ -21,16 +22,16 @@ import 'widgets/mosaic_bottom_nav.dart';
 import 'widgets/app_feedback_sheet.dart';
 import 'widgets/mosaic_tile.dart';
 import 'widgets/offline_chip.dart';
-import 'widgets/share_card.dart';
+import 'widgets/theme_picker_sheet.dart';
+import 'widgets/weekly_streak_calendar.dart';
 import 'widgets/welcome_dialog.dart';
-import 'widgets/premium_gradient_card.dart';
-import 'widgets/squad_button.dart';
+import 'widgets/glass_mosaic_texture.dart';
 import 'widgets/tactile.dart';
-import 'widgets/squad_sheet.dart';
 import 'utils/url_utils.dart';
 
 import 'package:flutter/services.dart';
 import 'theme/app_chrome.dart';
+import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_typography.dart';
 
@@ -42,6 +43,17 @@ void main() async {
   // navigation bar and re-hides it after any reveal. The status bar stays.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemOverlayStyle);
+
+  // Load the saved app palette before the first frame, so the app opens in
+  // the theme the user picked.
+  try {
+    await AppPaletteController.instance.load();
+  } catch (_) {}
+
+  // Load the saved sound choice before the first frame.
+  try {
+    await AppSounds.instance.load();
+  } catch (_) {}
 
   // Friendly error view in place of the plain grey box when a widget fails.
   ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -105,20 +117,30 @@ class MySquadApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'My Squad',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: AppTheme.systemOverlayStyle,
-        // Keep large system text from breaking the dense mosaic layouts.
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          child: child ?? const SizedBox.shrink(),
-        ),
-      ),
-      home: const Initializer(),
+    return ValueListenableBuilder<AppPalette>(
+      valueListenable: AppPaletteController.instance,
+      builder: (BuildContext context, AppPalette palette, Widget? child) {
+        return MaterialApp(
+          title: 'My Squad',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.darkTheme,
+          themeMode: ThemeMode.dark,
+          builder: (context, child) => AppPaletteScope(
+            controller: AppPaletteController.instance,
+            child: PaletteRebuilder(
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: AppTheme.systemOverlayStyle,
+                // Keep large system text from breaking the dense mosaic layouts.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          home: const Initializer(),
+        );
+      },
     );
   }
 }
@@ -305,8 +327,6 @@ class MainContainerState extends State<MainContainer>
       if (provider.isActive) {
         checkAndShowReferralDialog(context);
       }
-      // Show a short release note card once after an app update.
-      unawaited(maybeShowWhatsNew(context));
     }
   }
 
@@ -344,7 +364,6 @@ class MainContainerState extends State<MainContainer>
         }
       },
       child: SlidingBackground(
-        pageController: _pageController,
         child: Scaffold(
           extendBody: true,
           backgroundColor: Colors.transparent,
@@ -362,10 +381,13 @@ class MainContainerState extends State<MainContainer>
                     }
                   },
                   children: [
-                    DashboardPage(onOpenLeaderboard: () => changePage(2)),
-                    const DiscoveryPage(),
-                    const LeaderboardPage(),
-                    const ProfilePage(),
+                    DashboardPage(
+                      key: const ValueKey<String>('hub'),
+                      onOpenLeaderboard: () => changePage(2),
+                    ),
+                    const DiscoveryPage(key: ValueKey<String>('explore')),
+                    const LeaderboardPage(key: ValueKey<String>('squad')),
+                    const ProfilePage(key: ValueKey<String>('me')),
                   ],
                 ),
                 builder: (context, child) {
@@ -523,6 +545,7 @@ class _ProfilePageState extends State<ProfilePage>
   Widget build(BuildContext context) {
     super.build(context);
     final provider = context.watch<SyncProvider>();
+    final AppPalette palette = AppPaletteScope.of(context);
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool compact = MediaQuery.sizeOf(context).width < 360;
     final double gutter = compact ? AppSpacing.pageXCompact : AppSpacing.pageX;
@@ -547,42 +570,27 @@ class _ProfilePageState extends State<ProfilePage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'ACCOUNT',
-                              style: textTheme.labelMedium?.copyWith(
-                                color: AppColors.cyanAccent,
-                                fontSize: 11,
-                                letterSpacing: 1.6,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text('Profile', style: textTheme.headlineLarge),
-                          ],
+                      Text(
+                        'ACCOUNT',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: AppColors.cyanAccent,
+                          fontSize: 11,
+                          letterSpacing: 1.6,
                         ),
                       ),
-                      SquadIconButton(
-                        icon: Icons.edit_rounded,
-                        onPressed: () =>
-                            showSquadProfileSetup(context, provider),
-                        tooltip: 'Edit profile',
-                        background: AppColors.surfaceRaised.withValues(
-                          alpha: 0.85,
-                        ),
-                        borderColor: AppColors.glassBorder,
-                      ),
+                      const SizedBox(height: 4),
+                      Text('Profile', style: textTheme.headlineLarge),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _buildMembershipCard(provider),
+                  _buildMembershipCard(palette, provider),
                   const SizedBox(height: AppSpacing.sm),
-                  _buildStatsRow(provider),
+                  _buildThemeCard(palette),
+                  const SizedBox(height: AppSpacing.sm),
+                  const WeeklyStreakCalendar(),
                   const SizedBox(height: AppSpacing.sectionSpace),
                   Text(
                     'SETTINGS',
@@ -601,6 +609,22 @@ class _ProfilePageState extends State<ProfilePage>
                     accent: AppColors.cyanAccent,
                     child: Column(
                       children: [
+                        _buildSettingTile(
+                          icon: Icons.volume_up_rounded,
+                          iconBg: AppColors.mintAccent,
+                          title: 'Sound effects',
+                          subtitle: 'Soft cues for joins, saves and alerts',
+                          onTap: AppSounds.instance.toggle,
+                          trailing: ValueListenableBuilder<bool>(
+                            valueListenable: AppSounds.instance.enabled,
+                            builder: (context, on, _) => Switch(
+                              value: on,
+                              onChanged: (bool value) =>
+                                  AppSounds.instance.setEnabled(value),
+                            ),
+                          ),
+                        ),
+                        const _SettingsDivider(),
                         _buildSettingTile(
                           icon: Icons.shield_rounded,
                           iconBg: AppColors.purpleAccent,
@@ -625,14 +649,6 @@ class _ProfilePageState extends State<ProfilePage>
                           title: 'Send feedback',
                           subtitle: 'Tell us what to fix or add',
                           onTap: () => showAppFeedbackSheet(context),
-                        ),
-                        const _SettingsDivider(),
-                        _buildSettingTile(
-                          icon: Icons.new_releases_rounded,
-                          iconBg: AppColors.goldAccent,
-                          title: "What's new",
-                          subtitle: 'Version $kAppVersion ($kAppBuild)',
-                          onTap: () => showWhatsNewSheet(context),
                         ),
                         const _SettingsDivider(),
                         _buildSettingTile(
@@ -681,72 +697,49 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
-  void _openShareCard(SyncProvider provider) {
-    showSquadSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.24),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ShareCard(
-                        handle: provider.handle,
-                        streak: provider.streak,
-                        referralCode: provider.referralCode,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: SquadSecondaryButton(
-                  label: 'Close',
-                  height: 46,
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMembershipCard(SyncProvider provider) {
-    return PremiumGradientCard(
+  Widget _buildMembershipCard(AppPalette theme, SyncProvider provider) {
+    final BorderRadius radius = BorderRadius.circular(AppRadii.hero);
+    return Container(
       key: const ValueKey<String>('profile-membership-card'),
-      category: PremiumCardCategory.art,
-      waveVariant: 0,
-      borderRadius: AppRadii.hero,
-      padding: EdgeInsets.zero,
-      enablePressScale: false,
-      shadowOpacity: 0.22,
-      onTap: () => _openShareCard(provider),
-      semanticLabel: 'Open your share card',
-      child: SizedBox(
-        height: 184,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: theme.background,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.glowTop.withValues(alpha: 0.26),
+            blurRadius: 26,
+            spreadRadius: -6,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
         child: Stack(
-          clipBehavior: Clip.hardEdge,
           children: [
+            Positioned.fill(
+              child: GlassMosaicOverlay(
+                variant: 0,
+                theme: GlassMosaicTheme.purplePink,
+                primaryTint: theme.accent,
+                opacityMultiplier: 0.38,
+                density: 0.7,
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppDepth.topSheen),
+              ),
+            ),
             Positioned(
               right: -80,
               top: -60,
@@ -758,8 +751,8 @@ class _ProfilePageState extends State<ProfilePage>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        AppColors.roseSoft.withValues(alpha: 0.50),
-                        AppColors.magentaAccent.withValues(alpha: 0.22),
+                        theme.glowTop.withValues(alpha: 0.40),
+                        theme.glowBottom.withValues(alpha: 0.18),
                         Colors.transparent,
                       ],
                       stops: const [0.0, 0.5, 1.0],
@@ -779,7 +772,7 @@ class _ProfilePageState extends State<ProfilePage>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        AppColors.cyanAccent.withValues(alpha: 0.28),
+                        theme.glowBottom.withValues(alpha: 0.26),
                         Colors.transparent,
                       ],
                     ),
@@ -787,124 +780,140 @@ class _ProfilePageState extends State<ProfilePage>
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SQUAD ELITE',
-                            style: TextStyle(
-                              color: AppColors.iceCyan,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2.0,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'MEMBERSHIP CARD',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.76),
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.08),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.sensors_rounded,
-                          color: AppColors.iceCyan,
-                          size: 20,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      provider.handle.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: theme.accent.withValues(alpha: 0.26),
+                      width: 1.0,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.28),
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(22),
+              child: SizedBox(
+                height: 140,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              Icons.key_rounded,
-                              color: AppColors.mintAccent,
-                              size: 12,
-                            ),
-                            const SizedBox(width: 5),
                             Text(
-                              provider.referralCode.isNotEmpty
-                                  ? provider.referralCode
-                                  : '12_016',
-                              style: const TextStyle(
-                                color: AppColors.mintAccent,
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w700,
+                              'SQUAD ELITE',
+                              style: TextStyle(
+                                color: theme.accent,
                                 fontSize: 12,
-                                letterSpacing: 1.0,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2.0,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'MEMBERSHIP CARD',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.76),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.4,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'SINCE 2026',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.76),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.08),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.palette_rounded,
+                            color: theme.accent,
+                            size: 19,
+                          ),
                         ),
+                      ],
+                    ),
+                    const Spacer(),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        provider.handle.toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.key_rounded,
+                                color: theme.accent,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                provider.referralCode.isNotEmpty
+                                    ? provider.referralCode
+                                    : '12_016',
+                                style: TextStyle(
+                                  color: theme.accent,
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'SINCE 2026',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.76),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -913,64 +922,34 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
-  Widget _buildStatsRow(SyncProvider provider) {
-    // Members and Kenya counts live on the Hub. The Me tab keeps the streak.
-    // A compact pill, so the single stat does not read as an empty panel.
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: 164,
-        child: _buildStatPill(
-          Icons.local_fire_department_rounded,
-          AppColors.coralAccent,
-          '${provider.streak}',
-          'DAY STREAK',
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatPill(
-    IconData icon,
-    Color color,
-    String value,
-    String label,
-  ) {
+  Widget _buildThemeCard(AppPalette palette) {
     return MosaicTile(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      borderRadius: AppRadii.cardSmall,
+      padding: EdgeInsets.zero,
+      borderRadius: AppRadii.card,
       elevation: 1,
-      accent: color,
-      mosaicOpacity: 0.4,
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(height: AppSpacing.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+      accent: AppColors.cyanAccent,
+      child: _buildSettingTile(
+        icon: Icons.palette_rounded,
+        iconBg: AppColors.cyanAccent,
+        title: 'Theme',
+        subtitle: '${palette.label} · Tap to change app colours',
+        onTap: () => showThemePickerSheet(context),
+        trailing: Container(
+          width: 46,
+          height: 24,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: palette.background,
+            ),
+            border: Border.all(
+              color: palette.accent.withValues(alpha: 0.55),
+              width: 1,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.9,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -981,6 +960,7 @@ class _ProfilePageState extends State<ProfilePage>
     required String title,
     required String subtitle,
     VoidCallback? onTap,
+    Widget? trailing,
   }) {
     return TactilePressable(
       onTap: onTap,
@@ -1028,11 +1008,14 @@ class _ProfilePageState extends State<ProfilePage>
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textMuted,
-                  size: 20,
-                ),
+                if (trailing != null)
+                  trailing
+                else
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                    size: 20,
+                  ),
               ],
             ),
           ),

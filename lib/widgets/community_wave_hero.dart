@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../dialogs/squad_dialogs.dart';
 import '../providers/sync_provider.dart';
+import '../services/app_sounds.dart';
 import '../theme/app_theme.dart';
 import '../utils/number_format.dart';
 import 'glass_mosaic_texture.dart';
@@ -23,6 +24,11 @@ class CommunityWaveHero extends StatefulWidget {
 class _CommunityWaveHeroState extends State<CommunityWaveHero>
     with SingleTickerProviderStateMixin {
   late final AnimationController _idle;
+
+  /// Optimistic visual state for the slider. Null means "show the provider
+  /// state". The background join/leave logic is unchanged.
+  bool? _optimisticActive;
+  bool _toggleBusy = false;
 
   @override
   void initState() {
@@ -51,21 +57,18 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
   Widget build(BuildContext context) {
     final SyncProvider provider = context.watch<SyncProvider>();
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool active = provider.isActive;
-    final bool initializing = provider.isInitializing;
+    final bool active = _optimisticActive ?? provider.isActive;
+    final bool connecting =
+        provider.isInitializing || _optimisticActive == true;
     final Color accent = active ? AppColors.coralAccent : AppColors.cyanAccent;
     final BorderRadius radius = BorderRadius.circular(AppRadii.hero);
     final bool isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
-    final String title = initializing
-        ? 'Uniting on the wave'
-        : (active ? "You're on the wave" : 'Join the community');
-    final String subtitle = initializing
-        ? 'Setting up your connection. Hold on.'
-        : (active
-              ? 'Your connection keeps the Squad alive.'
-              : 'Slide the orb across to connect with the Squad.');
+    final String title = active ? "You're on the wave" : 'Join the community';
+    final String subtitle = active
+        ? 'Your connection keeps the Squad alive.'
+        : 'Slide the orb across to connect with the Squad.';
 
     return Container(
       decoration: BoxDecoration(
@@ -194,7 +197,7 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                       const Spacer(),
                       _StatusPill(
                         active: active,
-                        initializing: initializing,
+                        initializing: connecting,
                         accent: accent,
                       ),
                     ],
@@ -243,29 +246,55 @@ class _CommunityWaveHeroState extends State<CommunityWaveHero>
                   ),
                   SizedBox(height: isLandscape ? 8 : 14),
                   PulseHubSlider(
-                    isActive: provider.isActive,
-                    isInitializing: provider.isInitializing,
+                    isActive: active,
+                    isInitializing: provider.isInitializing || _toggleBusy,
+                    isRevving: provider.isTermsModalOpen,
                     onToggle: (enable) async {
+                      if (_toggleBusy) return;
                       if (enable) {
                         if (!provider.legalConsentGiven) {
-                          showSquadLegalSheet(context, provider);
+                          provider.setTermsModalOpen(true);
+                          await showSquadLegalSheet(context, provider);
+                          provider.setTermsModalOpen(false);
                         } else if (provider.handle.startsWith('Friend_')) {
                           showSquadProfileSetup(context, provider);
                         } else {
-                          final bool success = await provider.toggle(true);
-                          if (success && context.mounted) {
-                            showWaveConnectedDialog(
-                              context,
-                              onEnterCode: () =>
-                                  checkAndShowReferralDialog(context),
-                            );
+                          // Show the joined state at once, then let the
+                          // existing join logic finish in the background.
+                          AppSounds.cue(AppSound.join);
+                          setState(() {
+                            _toggleBusy = true;
+                            _optimisticActive = true;
+                          });
+                          try {
+                            await provider.toggle(true);
+                          } catch (e) {
+                            debugPrint('SYSLOG: Join toggle failed: $e');
                           }
+                          if (!mounted) return;
+                          setState(() {
+                            _toggleBusy = false;
+                            _optimisticActive = null;
+                          });
                         }
                       } else {
-                        await provider.toggle(false);
-                        if (context.mounted) {
-                          showWaveDisconnectedDialog(context);
+                        // Show the join slider at once, then let the existing
+                        // leave and cleanup logic finish in the background.
+                        AppSounds.cue(AppSound.leave);
+                        setState(() {
+                          _toggleBusy = true;
+                          _optimisticActive = false;
+                        });
+                        try {
+                          await provider.toggle(false);
+                        } catch (e) {
+                          debugPrint('SYSLOG: Leave toggle failed: $e');
                         }
+                        if (!mounted) return;
+                        setState(() {
+                          _toggleBusy = false;
+                          _optimisticActive = null;
+                        });
                       }
                     },
                   ),

@@ -94,12 +94,11 @@ class _DashboardPageState extends State<DashboardPage>
                       SizedBox(height: isLandscape ? 6 : 14),
                       const CommunityWaveHero(),
                       const SizedBox(height: AppSpacing.sm),
-                      const PulseStatsMosaic(),
+                      PulseStatsMosaic(),
                       const SizedBox(height: AppSpacing.sectionSpace),
                       _SectionHeader(
                         eyebrow: 'FEATURED',
                         title: "Today's spotlight",
-                        subtitle: 'Featured projects on the wave',
                         actionLabel: 'Rankings',
                         onAction: widget.onOpenLeaderboard,
                       ),
@@ -187,7 +186,7 @@ class _DashboardPageState extends State<DashboardPage>
                 color: AppColors.purpleAccent.withValues(alpha: 0.3),
               ),
             ),
-            child: const Center(
+            child: Center(
               child: Icon(
                 Icons.handshake_rounded,
                 color: AppColors.purpleAccent,
@@ -379,14 +378,12 @@ class _DashboardPageState extends State<DashboardPage>
 class _SectionHeader extends StatelessWidget {
   final String eyebrow;
   final String title;
-  final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   const _SectionHeader({
     required this.eyebrow,
     required this.title,
-    this.subtitle,
     this.actionLabel,
     this.onAction,
   });
@@ -429,16 +426,6 @@ class _SectionHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(title, style: textTheme.headlineSmall),
-              if (subtitle != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle!,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
