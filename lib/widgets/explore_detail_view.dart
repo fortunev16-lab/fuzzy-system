@@ -8,7 +8,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/explore_promo.dart';
 import '../services/explore_bookmarks_service.dart';
 import '../services/explore_engagement_service.dart';
+import '../services/promotion_stats_service.dart';
 import '../services/quest_service.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/url_utils.dart';
@@ -59,6 +61,9 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
   void initState() {
     super.initState();
     unawaited(ExploreBookmarksService.instance.load());
+    if (!_promo.isPromote) {
+      unawaited(PromotionStatsService.instance.recordView(_promo.id));
+    }
     unawaited(QuestService.instance.noteEvent('explore'));
   }
 
@@ -90,7 +95,13 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
     final Uri? url = Uri.tryParse(formatted);
     if (url != null) {
       try {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
+        final bool opened = await launchUrl(
+          url,
+          mode: LaunchMode.externalApplication,
+        );
+        if (opened && !_promo.isPromote) {
+          unawaited(PromotionStatsService.instance.recordClick(_promo.id));
+        }
       } catch (e) {
         debugPrint('SYSLOG: Could not launch ad URL $formatted: $e');
       }
@@ -118,7 +129,10 @@ class _ExploreDetailViewState extends State<ExploreDetailView> {
       context,
       promo.title,
     );
-    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+      promo.category,
+      palette: AppPaletteScope.of(context),
+    );
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -427,9 +441,8 @@ class _SaveActionTile extends StatelessWidget {
           icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
           iconColor: saved ? AppColors.cyanAccent : AppColors.textSecondary,
           label: saved ? 'Saved' : 'Save',
-          semanticLabel: saved
-              ? 'Remove from saved listings'
-              : 'Save this listing',
+          semanticLabel:
+              saved ? 'Remove from saved listings' : 'Save this listing',
           onTap: () => unawaited(
             ExploreBookmarksService.instance.toggle(promo),
           ),
@@ -489,7 +502,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   Widget build(BuildContext context) {
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final double sheetHeight = MediaQuery.sizeOf(context).height * 0.86;
-    final BorderRadius radius = const BorderRadius.vertical(
+    const BorderRadius radius = BorderRadius.vertical(
       top: Radius.circular(AppRadii.sheet),
     );
     return Padding(

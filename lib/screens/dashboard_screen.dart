@@ -3,13 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../providers/sync_provider.dart';
 import '../theme/app_chrome.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/share_utils.dart';
+import '../widgets/bento_action_tile.dart';
 import '../widgets/community_wave_hero.dart';
 import '../widgets/home_spotlight_card.dart';
 import '../widgets/hub_notice_strip.dart';
-import '../widgets/mosaic_tile.dart';
 import '../widgets/pulse_stats_mosaic.dart';
 import 'collab_board_screen.dart';
 
@@ -17,7 +18,14 @@ class DashboardPage extends StatefulWidget {
   /// Opens the leaderboard tab. Used by the spotlight section link.
   final VoidCallback? onOpenLeaderboard;
 
-  const DashboardPage({super.key, this.onOpenLeaderboard});
+  /// Opens the Me tab to show the full weekly streak calendar.
+  final VoidCallback? onOpenProfile;
+
+  const DashboardPage({
+    super.key,
+    this.onOpenLeaderboard,
+    this.onOpenProfile,
+  });
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -41,9 +49,8 @@ class _DashboardPageState extends State<DashboardPage>
     if (!_scrollController.hasClients) return;
     _scrollController.animateTo(
       0,
-      duration: AppMotion.reduceMotion(context)
-          ? Duration.zero
-          : AppMotion.medium,
+      duration:
+          AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
       curve: AppMotion.easeOut,
     );
   }
@@ -59,6 +66,7 @@ class _DashboardPageState extends State<DashboardPage>
   Widget build(BuildContext context) {
     super.build(context);
     final SyncProvider provider = context.watch<SyncProvider>();
+    final AppPalette palette = AppPaletteScope.of(context);
     final bool compact = MediaQuery.sizeOf(context).width < 360;
     final double gutter = compact ? AppSpacing.pageXCompact : AppSpacing.pageX;
     final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
@@ -94,7 +102,7 @@ class _DashboardPageState extends State<DashboardPage>
                       SizedBox(height: isLandscape ? 6 : 14),
                       const CommunityWaveHero(),
                       const SizedBox(height: AppSpacing.sm),
-                      PulseStatsMosaic(),
+                      PulseStatsMosaic(onOpenProfile: widget.onOpenProfile),
                       const SizedBox(height: AppSpacing.sectionSpace),
                       _SectionHeader(
                         eyebrow: 'FEATURED',
@@ -105,9 +113,16 @@ class _DashboardPageState extends State<DashboardPage>
                       const SizedBox(height: AppSpacing.headerGap),
                       const HomeSpotlightCard(),
                       const SizedBox(height: AppSpacing.md),
-                      _buildCollabCard(),
-                      const SizedBox(height: AppSpacing.sectionSpace),
-                      _buildInviteCard(provider),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: _buildCollabCard(palette)),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(child: _buildInviteCard(provider, palette)),
+                          ],
+                        ),
+                      ),
                       if (isLandscape) const SizedBox(height: AppSpacing.sm),
                     ],
                   ),
@@ -137,7 +152,7 @@ class _DashboardPageState extends State<DashboardPage>
           overflow: TextOverflow.ellipsis,
           style: textTheme.labelMedium?.copyWith(
             color: AppColors.cyanAccent,
-            fontSize: 10.5,
+            fontSize: 11,
             letterSpacing: 1.5,
           ),
         ),
@@ -158,219 +173,93 @@ class _DashboardPageState extends State<DashboardPage>
   }
 
   /// Calm entry to the Collab board: find a teammate or lend a skill.
-  Widget _buildCollabCard() {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    return MosaicTile(
-      borderRadius: AppRadii.card + 2,
-      elevation: 1,
-      accent: AppColors.purpleAccent,
-      baseColor: const Color(0xFF172038),
+  Widget _buildCollabCard(AppPalette palette) {
+    final Color accent = palette.purpleAccent;
+    return BentoActionTile(
+      icon: Icons.handshake_rounded,
+      accent: accent,
+      eyebrow: 'BUILDERS',
+      title: 'Collab board',
+      subtitle: 'Find a teammate or lend a skill.',
+      baseColor: palette.cardSurface,
       mosaicVariant: 5,
-      mosaicOpacity: 0.44,
-      padding: const EdgeInsets.all(16),
+      mosaicOpacity: 0.42,
+      trailing: BentoArrowBadge(accent: accent),
+      semanticLabel: 'Open the Collab board',
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
         );
       },
-      semanticLabel: 'Open the Collab board',
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppColors.purpleAccent.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.purpleAccent.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Center(
-              child: Icon(
-                Icons.handshake_rounded,
-                color: AppColors.purpleAccent,
-                size: 21,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'BUILDERS',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: AppColors.purpleAccent,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Collab board',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Need a designer, tester or co-builder? Post it or lend a hand.',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: AppColors.textMuted,
-            size: 20,
-          ),
-        ],
-      ),
     );
   }
 
-  /// Gold-accented invite tile. Tapping it shares the app with the member's
+  /// Theme-accented invite tile. Tapping it shares the app with the member's
   /// referral code, through the same share helper as before.
-  Widget _buildInviteCard(SyncProvider provider) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
+  Widget _buildInviteCard(SyncProvider provider, AppPalette palette) {
     final String code = provider.referralCode;
+    final Color accent = palette.accent;
+    final Color accentText = palette.iceCyan;
 
-    return MosaicTile(
-      borderRadius: AppRadii.card + 2,
-      elevation: 1,
-      accent: AppColors.goldAccent,
-      baseColor: const Color(0xFF19202F),
+    return BentoActionTile(
+      icon: Icons.auto_awesome_rounded,
+      accent: accent,
+      accentText: accentText,
+      gradientIcon: true,
+      gradientEnd: palette.glowTop,
+      eyebrow: 'INVITE',
+      title: 'Invite a friend',
+      subtitle: code.isEmpty
+          ? 'Grow your community network together.'
+          : 'Share your code. Grow the squad.',
+      baseColor: palette.cardSurface,
       mosaicVariant: 1,
-      mosaicOpacity: 0.45,
-      padding: const EdgeInsets.all(16),
+      mosaicOpacity: 0.44,
+      trailing: BentoArrowBadge(
+        accent: accent,
+        iconColor: accentText,
+        icon: Icons.ios_share_rounded,
+      ),
+      footer: code.isEmpty
+          ? null
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: accent.withValues(alpha: 0.30)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.key_rounded,
+                    color: accentText,
+                    size: 12,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      code,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppFonts.body,
+                        color: accentText,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
       onTap: () => shareSquadApp(provider),
       semanticLabel: code.isEmpty
           ? 'Invite a friend to Squad'
           : 'Invite a friend to Squad. Your code is $code.',
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              gradient: AppColors.goldGradient,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.goldAccent.withValues(alpha: 0.28),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: AppColors.onAccent,
-                size: 21,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Invite a friend to Squad',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
-                ),
-                const SizedBox(height: 5),
-                if (code.isEmpty)
-                  Text(
-                    'Grow your community network together.',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(fontSize: 12.5),
-                  )
-                else
-                  Row(
-                    children: [
-                      Text(
-                        'YOUR CODE',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontSize: 10.5,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.goldAccent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: AppColors.goldAccent.withValues(
-                                alpha: 0.30,
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            code,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppFonts.body,
-                              color: AppColors.amberSoft,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.goldAccent.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.goldAccent.withValues(alpha: 0.24),
-              ),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.ios_share_rounded,
-                color: AppColors.amberSoft,
-                size: 18,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -416,7 +305,7 @@ class _SectionHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.labelMedium?.copyWith(
                         color: AppColors.cyanAccent,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.6,
                       ),

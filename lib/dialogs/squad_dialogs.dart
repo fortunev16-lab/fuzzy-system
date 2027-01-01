@@ -18,7 +18,7 @@ Future<void> checkAndShowReferralDialog(BuildContext context) async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final bool referralDone = prefs.getBool('referral_processed') ?? false;
   if (!referralDone && context.mounted) {
-    showDialog<void>(
+    showSquadDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const ReferralEntryDialog(),
@@ -28,7 +28,7 @@ Future<void> checkAndShowReferralDialog(BuildContext context) async {
 
 /// Lets the member set a unique nickname and slogan before joining.
 void showSquadProfileSetup(BuildContext context, SyncProvider provider) {
-  showDialog<void>(
+  showSquadDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) =>
@@ -187,9 +187,13 @@ class _SquadProfileSetupDialogState extends State<_SquadProfileSetupDialog> {
 }
 
 /// Shows the community and technical terms before connecting.
+///
+/// This sheet skips the glass veil so the revving join slider on the Hub
+/// stays in full view while the member reads the terms.
 Future<void> showSquadLegalSheet(BuildContext context, SyncProvider provider) {
   return showSquadSheet<void>(
     context: context,
+    glassBackdrop: false,
     builder: (_) => _SquadLegalSheet(hostContext: context, provider: provider),
   );
 }

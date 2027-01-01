@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/explore_promo.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'explore_morph.dart';
 import 'explore_visuals.dart';
 import 'mosaic_tile.dart';
+import 'tactile.dart';
 
 /// Small portrait card used in the horizontal Trending Now rail.
 class ExploreTrendingCard extends StatelessWidget {
@@ -26,7 +28,7 @@ class ExploreTrendingCard extends StatelessWidget {
     this.titleKey,
   });
 
-  static const double cornerRadius = 18;
+  static const double cornerRadius = 16;
 
   static const TextStyle titleStyle = TextStyle(
     fontFamily: AppFonts.body,
@@ -38,7 +40,11 @@ class ExploreTrendingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
+    final AppPalette palette = AppPaletteScope.of(context);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+      promo.category,
+      palette: palette,
+    );
 
     return SizedBox(
       width: width,
@@ -48,7 +54,7 @@ class ExploreTrendingCard extends StatelessWidget {
         accent: style.accent,
         elevation: 1,
         rightSideOnly: true,
-        mosaicOpacity: 0.5,
+        mosaicOpacity: 0.28,
         semanticLabel: 'Open ${promo.title}',
         onTap: () => onOpen(
           ExploreMorphSource.capture(
@@ -217,58 +223,67 @@ class ExploreCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool reduce = AppMotion.reduceMotion(context);
     return SizedBox(
       height: heightFor(context),
-      child: MosaicTile(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        borderRadius: AppRadii.pill,
-        accent: accent,
-        selected: selected,
-        elevation: selected ? 2 : 1,
-        rightSideOnly: true,
-        mosaicOpacity: 0.4,
-        onTap: onTap,
-        semanticLabel: '$label, $count ${count == 1 ? 'listing' : 'listings'}',
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected ? Icons.check_rounded : icon,
-              color: accent,
-              size: 16,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: AppFonts.body,
-                color: AppColors.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.25,
+      child: AnimatedScale(
+        scale: selected ? 1.045 : 1.0,
+        duration: reduce ? Duration.zero : AppMotion.fast,
+        curve: AppMotion.easeOut,
+        child: MosaicTile(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          borderRadius: AppRadii.pill,
+          accent: accent,
+          baseColor:
+              selected ? Color.lerp(AppColors.navySurface, accent, 0.22) : null,
+          selected: selected,
+          elevation: selected ? 2 : 1,
+          rightSideOnly: true,
+          mosaicOpacity: 0.4,
+          onTap: onTap,
+          semanticLabel:
+              '$label, $count ${count == 1 ? 'listing' : 'listings'}${selected ? ', selected' : ''}',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? Icons.check_rounded : icon,
+                color: accent,
+                size: 16,
               ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: selected ? 0.26 : 0.12),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-              ),
-              child: Text(
-                '$count',
-                style: TextStyle(
+              const SizedBox(width: 7),
+              Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
                   fontFamily: AppFonts.body,
-                  color: accent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: selected ? 0.32 : 0.12),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -281,6 +296,9 @@ class ExploreGridCard extends StatelessWidget {
   final GlobalKey? imageKey;
   final GlobalKey? titleKey;
   final ValueChanged<ExploreMorphSource> onOpen;
+  final double? rating;
+  final bool saved;
+  final VoidCallback? onToggleSave;
 
   const ExploreGridCard({
     super.key,
@@ -288,6 +306,9 @@ class ExploreGridCard extends StatelessWidget {
     required this.onOpen,
     this.imageKey,
     this.titleKey,
+    this.rating,
+    this.saved = false,
+    this.onToggleSave,
   });
 
   static const double imageAspect = 1.3;
@@ -306,13 +327,17 @@ class ExploreGridCard extends StatelessWidget {
     return 14 +
         (ts.scale(13.5) * 1.3).ceilToDouble() +
         2 +
-        (ts.scale(11.5) * 1.32).ceilToDouble() +
+        (ts.scale(11.5) * 1.32).ceilToDouble() * 2 +
         3;
   }
 
   @override
   Widget build(BuildContext context) {
-    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
+    final AppPalette palette = AppPaletteScope.of(context);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+      promo.category,
+      palette: palette,
+    );
     final String badgeLabel =
         promo.isPromote ? 'PROMOTE' : promo.category.toUpperCase();
     final String subtitle = promo.isPromote
@@ -327,7 +352,7 @@ class ExploreGridCard extends StatelessWidget {
       accent: style.accent,
       elevation: 1,
       rightSideOnly: true,
-      mosaicOpacity: 0.45,
+      mosaicOpacity: 0.28,
       semanticLabel: 'Open ${promo.title}',
       onTap: () => onOpen(
         ExploreMorphSource.capture(
@@ -386,6 +411,85 @@ class ExploreGridCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (rating != null && rating! > 0)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          border: Border.all(
+                            color: AppColors.goldAccent.withValues(alpha: 0.5),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              color: AppColors.goldAccent,
+                              size: 11,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              rating!.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (onToggleSave != null)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Semantics(
+                        button: true,
+                        label: saved
+                            ? 'Remove ${promo.title} from saved'
+                            : 'Save ${promo.title}',
+                        excludeSemantics: true,
+                        child: TactilePressable(
+                          onTap: onToggleSave,
+                          spec: TactileSpec.soft,
+                          provideSemantics: false,
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.black.withValues(
+                                alpha: saved ? 0.62 : 0.48,
+                              ),
+                              border: Border.all(
+                                color: style.accent.withValues(
+                                  alpha: saved ? 0.80 : 0.45,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              saved
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
+                              color: saved
+                                  ? style.accent
+                                  : AppColors.textPrimary,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -394,54 +498,30 @@ class ExploreGridCard extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              child: Row(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          key: titleKey,
-                          child: Text(
-                            promo.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.body,
-                            color: AppColors.textSecondary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            height: 1.32,
-                          ),
-                        ),
-                      ],
+                  SizedBox(
+                    key: titleKey,
+                    child: Text(
+                      promo.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: style.accent.withValues(alpha: 0.14),
-                      border: Border.all(
-                        color: style.accent.withValues(alpha: 0.24),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.arrow_outward_rounded,
-                      color: style.accent,
-                      size: 13,
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.body,
+                      color: AppColors.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.32,
                     ),
                   ),
                 ],

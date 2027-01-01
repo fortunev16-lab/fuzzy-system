@@ -183,5 +183,10 @@ void registerAppFontLicenses() {
       'assets/fonts/licenses/Sora-OFL.txt',
     );
     yield LicenseEntryWithLineBreaks(const <String>['Sora'], sora);
+
+    final String manrope = await rootBundle.loadString(
+      'assets/fonts/licenses/Manrope-OFL.txt',
+    );
+    yield LicenseEntryWithLineBreaks(const <String>['Manrope'], manrope);
   });
 }

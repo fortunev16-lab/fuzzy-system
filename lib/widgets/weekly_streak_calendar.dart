@@ -17,7 +17,15 @@ class WeeklyStreakCalendar extends StatefulWidget {
 class _WeeklyStreakCalendarState extends State<WeeklyStreakCalendar> {
   Set<String> _active = <String>{};
 
-  static const List<String> _letters = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const List<String> _letters = <String>[
+    'M',
+    'T',
+    'W',
+    'T',
+    'F',
+    'S',
+    'S'
+  ];
 
   static String _dateKey(DateTime day) {
     final String month = day.month.toString().padLeft(2, '0');
@@ -33,9 +41,8 @@ class _WeeklyStreakCalendarState extends State<WeeklyStreakCalendar> {
 
   Future<void> _load() async {
     try {
-      final List<String> dates = await context
-          .read<SyncProvider>()
-          .getActiveDates();
+      final List<String> dates =
+          await context.read<SyncProvider>().getActiveDates();
       if (!mounted) return;
       setState(() => _active = dates.toSet());
     } catch (_) {}
@@ -99,7 +106,7 @@ class _WeeklyStreakCalendarState extends State<WeeklyStreakCalendar> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.3,
                   ),
@@ -154,8 +161,8 @@ class _DayCell extends StatelessWidget {
     final Color borderColor = isToday
         ? AppColors.cyanAccent
         : (done
-              ? AppColors.mintAccent.withValues(alpha: 0.45)
-              : Colors.white.withValues(alpha: 0.10));
+            ? AppColors.mintAccent.withValues(alpha: 0.45)
+            : Colors.white.withValues(alpha: 0.10));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -163,7 +170,7 @@ class _DayCell extends StatelessWidget {
           letter,
           style: TextStyle(
             color: isToday ? AppColors.cyanAccent : AppColors.textMuted,
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -175,7 +182,8 @@ class _DayCell extends StatelessWidget {
             shape: BoxShape.circle,
             color: done
                 ? AppColors.mintAccent
-                : AppColors.surfaceRaised.withValues(alpha: isFuture ? 0.30 : 0.55),
+                : AppColors.surfaceRaised
+                    .withValues(alpha: isFuture ? 0.30 : 0.55),
             border: Border.all(color: borderColor, width: isToday ? 1.8 : 1.0),
           ),
           child: done

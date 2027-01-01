@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'skeleton.dart';
@@ -16,48 +17,50 @@ class ExploreCategoryStyle {
 
   const ExploreCategoryStyle({required this.icon, required this.accent});
 
-  static ExploreCategoryStyle of(String category) {
+  static ExploreCategoryStyle of(String category, {AppPalette? palette}) {
+    final AppPalette p = palette ?? AppPaletteController.instance.value;
+    final Color accent = p.accent;
     switch (category.toLowerCase().trim()) {
       case 'music':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.music_note_rounded,
-          accent: Color(0xFFC084FC),
+          accent: Color.lerp(p.glowBottom, accent, 0.4)!,
         );
       case 'game':
       case 'games':
       case 'gaming':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.sports_esports_rounded,
-          accent: Color(0xFF60A5FA),
+          accent: Color.lerp(p.glowTop, accent, 0.35)!,
         );
       case 'app':
       case 'apps':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.grid_view_rounded,
-          accent: Color(0xFF2DD4BF),
+          accent: accent,
         );
       case 'project':
       case 'projects':
       case 'shop':
       case 'shops':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.bolt_rounded,
-          accent: Color(0xFFFBBF24),
+          accent: Color.lerp(accent, Colors.white, 0.24)!,
         );
       case 'art':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.palette_rounded,
-          accent: Color(0xFFF472B6),
+          accent: Color.lerp(p.glowBottom, Colors.white, 0.22)!,
         );
       case 'promote':
-        return const ExploreCategoryStyle(
+        return ExploreCategoryStyle(
           icon: Icons.campaign_rounded,
-          accent: Color(0xFFFFD58A),
+          accent: Color.lerp(accent, Colors.white, 0.36)!,
         );
       default:
         return ExploreCategoryStyle(
           icon: Icons.category_rounded,
-          accent: AppColors.cyanAccent,
+          accent: accent,
         );
     }
   }
@@ -91,15 +94,15 @@ class ExploreSectionHeader extends StatelessWidget {
     final Widget trailingWidget = trailing == null
         ? const SizedBox.shrink()
         : (onTrailingTap != null
-              ? SquadTextTrailing(label: trailing!, onTap: onTrailingTap!)
-              : Text(
-                  trailing!,
-                  maxLines: 1,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                  ),
-                ));
+            ? SquadTextTrailing(label: trailing!, onTap: onTrailingTap!)
+            : Text(
+                trailing!,
+                maxLines: 1,
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.textMuted,
+                  fontSize: 11,
+                ),
+              ));
 
     return Row(
       children: [

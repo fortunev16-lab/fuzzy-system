@@ -13,6 +13,7 @@ import '../utils/url_utils.dart';
 import 'pressable_scale.dart';
 import 'premium_gradient_card.dart';
 import 'squad_button.dart';
+import 'squad_sheet.dart';
 
 class ChampionSpotlightDialog extends StatefulWidget {
   final int initialRank;
@@ -159,8 +160,9 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     }
     if (_occupiedRanks.contains(_selectedRank)) {
       setState(
-        () => _errorMessage =
-            "Spot #$_selectedRank is currently occupied. Please choose an open spot!",
+        () => _errorMessage = _occupiedRanks.length >= 3
+            ? "All 3 spotlight spots are booked today. Try again tomorrow!"
+            : "Spot #$_selectedRank is currently occupied. Please choose an open spot!",
       );
       return;
     }
@@ -184,7 +186,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
     final navigator = Navigator.of(context);
 
     // 1. Show Payment Confirmation Dialog FIRST so user knows what's happening
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showSquadDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (confirmCtx) => AlertDialog(
@@ -424,6 +426,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
         : (_selectedRank == 2
               ? PremiumCardCategory.gaming
               : PremiumCardCategory.spotlightTeal);
+    final bool allTaken = _occupiedRanks.length >= 3;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -505,6 +508,30 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                         Expanded(child: _buildTierChip(3, "SPOT #3", "50 KES")),
                       ],
                     ),
+                    if (allTaken) ...[
+                      const SizedBox(height: 8),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.hourglass_bottom_rounded,
+                            color: AppColors.amberSoft,
+                            size: 15,
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'All 3 spots are booked today. New spots open every day.',
+                              style: TextStyle(
+                                color: AppColors.amberSoft,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
                     _buildLabel("PROJECT / TRACK / APP NAME"),
                     const SizedBox(height: 6),
@@ -714,7 +741,7 @@ class _ChampionSpotlightDialogState extends State<ChampionSpotlightDialog> {
                       colors: _selectedRank == 1
                           ? const [Color(0xFFFFE0A3), Color(0xFFE79A2C)]
                           : null,
-                      onPressed: _isUploading
+                      onPressed: (_isUploading || allTaken)
                           ? null
                           : _submitPaidSpotlightByEmail,
                     ),

@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../models/explore_promo.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'explore_detail_view.dart';
@@ -28,7 +29,7 @@ class ExploreDetailRoute extends PageRoute<void> {
   bool _disposed = false;
 
   ExploreDetailRoute({required this.source, required this.reduceMotion})
-    : _settled = ValueNotifier<bool>(reduceMotion);
+      : _settled = ValueNotifier<bool>(reduceMotion);
 
   @override
   bool get opaque => false;
@@ -162,7 +163,10 @@ class _ExploreMorphTransition extends StatelessWidget {
       source.promo.title,
     );
     final ExplorePromo promo = source.promo;
-    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+      promo.category,
+      palette: AppPaletteScope.of(context),
+    );
     final Widget image = ExploreImage(
       src: promo.imageUrl,
       fallbackAccent: style.accent,
@@ -173,9 +177,8 @@ class _ExploreMorphTransition extends StatelessWidget {
       child: child,
       builder: (BuildContext context, Widget? child) {
         final double raw = controller.value.clamp(0.0, 1.0);
-        final double t = AppMotion.emphasizedDecelerate
-            .transform(raw)
-            .clamp(0.0, 1.0);
+        final double t =
+            AppMotion.emphasizedDecelerate.transform(raw).clamp(0.0, 1.0);
         final Rect full = Offset.zero & metrics.screen;
         final Rect surfaceRect = Rect.lerp(source.imageRect, full, t)!;
         final BorderRadius radius = BorderRadius.lerp(

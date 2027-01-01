@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/explore_promo.dart';
+import 'promotion_stats_service.dart';
 
 /// Saved Explore listings, kept on this device only.
 ///
@@ -81,6 +83,9 @@ class ExploreBookmarksService extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
+    if (!promo.isPromote) {
+      unawaited(PromotionStatsService.instance.recordSave(id, nowSaved));
+    }
     return nowSaved;
   }
 

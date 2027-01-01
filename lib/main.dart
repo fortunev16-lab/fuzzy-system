@@ -18,14 +18,16 @@ import 'screens/discovery_screen.dart';
 import 'widgets/sliding_background.dart';
 import 'widgets/mysquad_splash.dart';
 import 'widgets/leaderboard_sheet.dart';
+import 'widgets/membership_card.dart';
 import 'widgets/mosaic_bottom_nav.dart';
 import 'widgets/app_feedback_sheet.dart';
+import 'widgets/bento_action_tile.dart';
 import 'widgets/mosaic_tile.dart';
+import 'widgets/squad_sheet.dart';
 import 'widgets/offline_chip.dart';
 import 'widgets/theme_picker_sheet.dart';
 import 'widgets/weekly_streak_calendar.dart';
 import 'widgets/welcome_dialog.dart';
-import 'widgets/glass_mosaic_texture.dart';
 import 'widgets/tactile.dart';
 import 'utils/url_utils.dart';
 
@@ -106,10 +108,10 @@ void main() async {
   );
 
   NotificationService().init().catchError(
-    (e) => debugPrint(
-      "SYSLOG: Application Context: Notification node initialization exception: $e",
-    ),
-  );
+        (e) => debugPrint(
+          "SYSLOG: Application Context: Notification node initialization exception: $e",
+        ),
+      );
 }
 
 class MySquadApp extends StatelessWidget {
@@ -309,7 +311,7 @@ class MainContainerState extends State<MainContainer>
         listen: false,
       ).referralCode;
       if (!mounted) return;
-      showDialog(
+      showSquadDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => PulseWelcomeDialog(
@@ -341,6 +343,7 @@ class MainContainerState extends State<MainContainer>
     // Direction decides which side the new page arrives from.
     _tabDirection = index > _currentIndex ? 1 : -1;
     setState(() => _currentIndex = index);
+    AppChrome.currentTab.value = index;
     // Jump straight to the target tab (no long multi-page slide) and let the
     // page enter with a directional slide, fade and subtle scale. Swiping
     // still uses the PageView gesture.
@@ -351,8 +354,7 @@ class MainContainerState extends State<MainContainer>
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop:
-          _currentIndex == 0 &&
+      canPop: _currentIndex == 0 &&
           !Provider.of<SyncProvider>(context).isInitializing,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
@@ -378,12 +380,14 @@ class MainContainerState extends State<MainContainer>
                     if (index != _currentIndex) {
                       _tabDirection = index > _currentIndex ? 1 : -1;
                       setState(() => _currentIndex = index);
+                      AppChrome.currentTab.value = index;
                     }
                   },
                   children: [
                     DashboardPage(
                       key: const ValueKey<String>('hub'),
                       onOpenLeaderboard: () => changePage(2),
+                      onOpenProfile: () => changePage(3),
                     ),
                     const DiscoveryPage(key: ValueKey<String>('explore')),
                     const LeaderboardPage(key: ValueKey<String>('squad')),
@@ -527,9 +531,8 @@ class _ProfilePageState extends State<ProfilePage>
     if (!_scrollController.hasClients) return;
     _scrollController.animateTo(
       0,
-      duration: AppMotion.reduceMotion(context)
-          ? Duration.zero
-          : AppMotion.medium,
+      duration:
+          AppMotion.reduceMotion(context) ? Duration.zero : AppMotion.medium,
       curve: AppMotion.easeOut,
     );
   }
@@ -586,14 +589,15 @@ class _ProfilePageState extends State<ProfilePage>
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _buildMembershipCard(palette, provider),
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildThemeCard(palette),
+                  MembershipCard(
+                    handle: provider.handle,
+                    referralCode: provider.referralCode,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   const WeeklyStreakCalendar(),
                   const SizedBox(height: AppSpacing.sectionSpace),
                   Text(
-                    'SETTINGS',
+                    'PREFERENCES',
                     style: textTheme.labelMedium?.copyWith(
                       color: AppColors.textMuted,
                       fontSize: 11,
@@ -609,63 +613,24 @@ class _ProfilePageState extends State<ProfilePage>
                     accent: AppColors.cyanAccent,
                     child: Column(
                       children: [
-                        _buildSettingTile(
-                          icon: Icons.volume_up_rounded,
-                          iconBg: AppColors.mintAccent,
-                          title: 'Sound effects',
-                          subtitle: 'Soft cues for joins, saves and alerts',
-                          onTap: AppSounds.instance.toggle,
-                          trailing: ValueListenableBuilder<bool>(
-                            valueListenable: AppSounds.instance.enabled,
-                            builder: (context, on, _) => Switch(
-                              value: on,
-                              onChanged: (bool value) =>
-                                  AppSounds.instance.setEnabled(value),
-                            ),
-                          ),
-                        ),
+                        _buildThemeRow(palette),
                         const _SettingsDivider(),
-                        _buildSettingTile(
-                          icon: Icons.shield_rounded,
-                          iconBg: AppColors.purpleAccent,
-                          title: 'Privacy policy',
-                          subtitle: 'How we protect your data',
-                          onTap: () => launchSquadURL(
-                            "https://mysquad-privacy.netlify.app",
-                          ),
-                        ),
-                        const _SettingsDivider(),
-                        _buildSettingTile(
-                          icon: Icons.gavel_rounded,
-                          iconBg: AppColors.cyanAccent,
-                          title: 'Terms of use',
-                          subtitle: 'Community and technical rules',
-                          onTap: () => showTermsSheet(context),
-                        ),
-                        const _SettingsDivider(),
-                        _buildSettingTile(
-                          icon: Icons.rate_review_rounded,
-                          iconBg: AppColors.mintAccent,
-                          title: 'Send feedback',
-                          subtitle: 'Tell us what to fix or add',
-                          onTap: () => showAppFeedbackSheet(context),
-                        ),
-                        const _SettingsDivider(),
-                        _buildSettingTile(
-                          icon: Icons.help_outline_rounded,
-                          iconBg: AppColors.skyAccent,
-                          title: 'Help by email',
-                          subtitle: "We'd love to hear from you",
-                          onTap: () => launchSquadURL(
-                            createMailtoUri(
-                              recipient: 'my.squad.global@gmail.com',
-                              subject: 'Help & Feedback',
-                            ).toString(),
-                          ),
-                        ),
+                        _buildSoundRow(),
                       ],
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.sectionSpace),
+                  Text(
+                    'LEGAL & SUPPORT',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildLegalGrid(),
                   const SizedBox(height: AppSpacing.xl),
                   Center(
                     child: Column(
@@ -697,260 +662,150 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
-  Widget _buildMembershipCard(AppPalette theme, SyncProvider provider) {
-    final BorderRadius radius = BorderRadius.circular(AppRadii.hero);
-    return Container(
-      key: const ValueKey<String>('profile-membership-card'),
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: theme.background,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.glowTop.withValues(alpha: 0.26),
-            blurRadius: 26,
-            spreadRadius: -6,
-            offset: const Offset(0, 12),
+  Widget _buildThemeRow(AppPalette palette) {
+    return _buildSettingTile(
+      icon: Icons.palette_rounded,
+      iconBg: AppColors.cyanAccent,
+      title: 'Theme',
+      subtitle: '${palette.label} · Tap to change app colours',
+      onTap: () => showThemePickerSheet(context),
+      trailing: Container(
+        width: 46,
+        height: 24,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: palette.background,
           ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+          border: Border.all(
+            color: palette.accent.withValues(alpha: 0.55),
+            width: 1,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GlassMosaicOverlay(
-                variant: 0,
-                theme: GlassMosaicTheme.purplePink,
-                primaryTint: theme.accent,
-                opacityMultiplier: 0.38,
-                density: 0.7,
-              ),
-            ),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: AppDepth.topSheen),
-              ),
-            ),
-            Positioned(
-              right: -80,
-              top: -60,
-              child: IgnorePointer(
-                child: Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        theme.glowTop.withValues(alpha: 0.40),
-                        theme.glowBottom.withValues(alpha: 0.18),
-                        Colors.transparent,
-                      ],
-                      stops: const [0.0, 0.5, 1.0],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: -70,
-              bottom: -90,
-              child: IgnorePointer(
-                child: Container(
-                  width: 210,
-                  height: 210,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        theme.glowBottom.withValues(alpha: 0.26),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: theme.accent.withValues(alpha: 0.26),
-                      width: 1.0,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: SizedBox(
-                height: 140,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'SQUAD ELITE',
-                              style: TextStyle(
-                                color: theme.accent,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.0,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'MEMBERSHIP CARD',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.76),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.palette_rounded,
-                            color: theme.accent,
-                            size: 19,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        provider.handle.toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                        maxLines: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.key_rounded,
-                                color: theme.accent,
-                                size: 12,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                provider.referralCode.isNotEmpty
-                                    ? provider.referralCode
-                                    : '12_016',
-                                style: TextStyle(
-                                  color: theme.accent,
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'SINCE 2026',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.76),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
   }
 
-  Widget _buildThemeCard(AppPalette palette) {
-    return MosaicTile(
-      padding: EdgeInsets.zero,
-      borderRadius: AppRadii.card,
-      elevation: 1,
-      accent: AppColors.cyanAccent,
-      child: _buildSettingTile(
-        icon: Icons.palette_rounded,
-        iconBg: AppColors.cyanAccent,
-        title: 'Theme',
-        subtitle: '${palette.label} · Tap to change app colours',
-        onTap: () => showThemePickerSheet(context),
-        trailing: Container(
-          width: 46,
-          height: 24,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: palette.background,
-            ),
-            border: Border.all(
-              color: palette.accent.withValues(alpha: 0.55),
-              width: 1,
-            ),
-          ),
+  Widget _buildSoundRow() {
+    return _buildSettingTile(
+      icon: Icons.volume_up_rounded,
+      iconBg: AppColors.mintAccent,
+      title: 'Sound effects',
+      subtitle: 'Soft cues for joins, saves and alerts',
+      onTap: AppSounds.instance.toggle,
+      trailing: ValueListenableBuilder<bool>(
+        valueListenable: AppSounds.instance.enabled,
+        builder: (context, on, _) => Switch(
+          value: on,
+          onChanged: (bool value) => AppSounds.instance.setEnabled(value),
         ),
       ),
+    );
+  }
+
+  /// Two rows of compact mosaic tiles for the legal and support links.
+  Widget _buildLegalGrid() {
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: BentoActionTile(
+                  icon: Icons.shield_rounded,
+                  accent: AppColors.purpleAccent,
+                  title: 'Privacy policy',
+                  titleSize: 14.5,
+                  subtitle: 'How we protect your data',
+                  mosaicVariant: 2,
+                  mosaicOpacity: 0.40,
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                    size: 18,
+                  ),
+                  semanticLabel: 'Privacy policy',
+                  onTap: () => launchSquadURL(
+                    "https://mysquad-privacy.netlify.app",
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: BentoActionTile(
+                  icon: Icons.gavel_rounded,
+                  accent: AppColors.cyanAccent,
+                  title: 'Terms of use',
+                  titleSize: 14.5,
+                  subtitle: 'Community and technical rules',
+                  mosaicVariant: 4,
+                  mosaicOpacity: 0.40,
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                    size: 18,
+                  ),
+                  semanticLabel: 'Terms of use',
+                  onTap: () => showTermsSheet(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: BentoActionTile(
+                  icon: Icons.rate_review_rounded,
+                  accent: AppColors.mintAccent,
+                  title: 'Send feedback',
+                  titleSize: 14.5,
+                  subtitle: 'Tell us what to fix or add',
+                  mosaicVariant: 5,
+                  mosaicOpacity: 0.40,
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                    size: 18,
+                  ),
+                  semanticLabel: 'Send feedback',
+                  onTap: () => showAppFeedbackSheet(context),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: BentoActionTile(
+                  icon: Icons.help_outline_rounded,
+                  accent: AppColors.skyAccent,
+                  title: 'Help by email',
+                  titleSize: 14.5,
+                  subtitle: "We'd love to hear from you",
+                  mosaicVariant: 1,
+                  mosaicOpacity: 0.40,
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                    size: 18,
+                  ),
+                  semanticLabel: 'Help by email',
+                  onTap: () => launchSquadURL(
+                    createMailtoUri(
+                      recipient: 'my.squad.global@gmail.com',
+                      subject: 'Help & Feedback',
+                    ).toString(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

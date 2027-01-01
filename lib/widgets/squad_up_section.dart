@@ -16,6 +16,7 @@ import 'mosaic_tile.dart';
 import 'skeleton.dart';
 import 'squad_button.dart';
 import 'squad_dialog_shell.dart';
+import 'squad_sheet.dart';
 import 'tactile.dart';
 
 String _squadError(Object error) {
@@ -88,7 +89,7 @@ class _SquadUpSectionState extends State<SquadUpSection> {
     if (uid == null) return;
     _dialogOpen = true;
     try {
-      final bool? created = await showDialog<bool>(
+      final bool? created = await showSquadDialog<bool>(
         context: context,
         builder: (_) => _CreateSquadDialog(
           uid: uid,
@@ -118,7 +119,7 @@ class _SquadUpSectionState extends State<SquadUpSection> {
     if (uid == null) return;
     _dialogOpen = true;
     try {
-      final bool? joined = await showDialog<bool>(
+      final bool? joined = await showSquadDialog<bool>(
         context: context,
         builder: (_) => _JoinSquadDialog(
           uid: uid,
@@ -445,7 +446,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
   }
 
   Future<void> _confirmLeaveDialog(Squad squad) async {
-    final bool? leave = await showDialog<bool>(
+    final bool? leave = await showSquadDialog<bool>(
       context: context,
       builder: (dialogContext) {
         final TextTheme textTheme = Theme.of(dialogContext).textTheme;
@@ -541,7 +542,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
     if (_dialogOpen) return;
     _dialogOpen = true;
     try {
-      final bool? saved = await showDialog<bool>(
+      final bool? saved = await showSquadDialog<bool>(
         context: context,
         builder: (_) => _EditSquadDialog(squad: squad, uid: widget.uid),
       );
@@ -559,7 +560,7 @@ class _ActiveSquadLoaderState extends State<_ActiveSquadLoader> {
     if (_dialogOpen) return;
     _dialogOpen = true;
     try {
-      final bool? removed = await showDialog<bool>(
+      final bool? removed = await showSquadDialog<bool>(
         context: context,
         builder: (_) => _RemoveMemberDialog(squad: squad, uid: widget.uid),
       );

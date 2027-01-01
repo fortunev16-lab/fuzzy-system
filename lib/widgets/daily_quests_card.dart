@@ -172,7 +172,7 @@ class _DailyQuestsCardState extends State<DailyQuestsCard>
                               'DAILY QUESTS',
                               style: textTheme.labelMedium?.copyWith(
                                 color: AppColors.goldAccent,
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.5,
                               ),
@@ -185,6 +185,28 @@ class _DailyQuestsCardState extends State<DailyQuestsCard>
                               style: textTheme.titleMedium?.copyWith(
                                 fontSize: 15,
                               ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                for (int i = 0; i < quests.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: 4),
+                                  Container(
+                                    width: 20,
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      color: service.isDone(quests[i].id)
+                                          ? (allDone
+                                              ? AppColors.mintAccent
+                                              : AppColors.goldAccent)
+                                          : Colors.white.withValues(
+                                              alpha: 0.10,
+                                            ),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),
@@ -416,7 +438,7 @@ class _WeekStrip extends StatelessWidget {
           'LAST 7 DAYS',
           style: TextStyle(
             color: AppColors.textMuted,
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
           ),
@@ -477,7 +499,7 @@ class _DayColumn extends StatelessWidget {
             letter,
             style: TextStyle(
               color: isToday ? AppColors.textPrimary : AppColors.textMuted,
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
             ),
           ),

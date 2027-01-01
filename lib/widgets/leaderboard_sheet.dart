@@ -311,7 +311,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
   }
 
   void _showBoardRules() {
-    showDialog<void>(
+    showSquadDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.cardSurface,
@@ -642,10 +642,19 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         chips,
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         if (hasPodium) ...[
-          _buildPodium(filtered),
-          const SizedBox(height: AppSpacing.xl),
+          MosaicTile(
+            borderRadius: AppRadii.card + 2,
+            elevation: 2,
+            accent: AppColors.goldAccent,
+            mosaicVariant: 6,
+            mosaicOpacity: 0.30,
+            rightSideOnly: false,
+            padding: const EdgeInsets.fromLTRB(10, 18, 10, 16),
+            child: _buildPodium(filtered),
+          ),
+          const SizedBox(height: AppSpacing.lg),
         ],
         if (pinMine) ...[
           const _SectionCaption('YOUR PLACE'),
@@ -663,16 +672,42 @@ class _LeaderboardSheetState extends State<LeaderboardSheet>
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        for (int i = firstRow; i < lastRow; i++)
-          _LeaderboardRow(
-            rank: i + 1,
-            entry: filtered[i],
-            index: i,
-            movement: BoardMovementService.instance.deltaFor(
-              filtered[i].key,
-              i + 1,
+        if (firstRow < lastRow) ...[
+          if (firstRow > 0) ...[
+            _SectionCaption('RANKS ${firstRow + 1}\u2013$lastRow'),
+            const SizedBox(height: 6),
+          ],
+          MosaicTile(
+            borderRadius: AppRadii.card,
+            elevation: 1,
+            accent: AppColors.cyanAccent,
+            mosaicOpacity: 0.22,
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int i = firstRow; i < lastRow; i++) ...[
+                  if (i > firstRow)
+                    Divider(
+                      height: 1,
+                      indent: 56,
+                      endIndent: 14,
+                      color: Colors.white.withValues(alpha: 0.06),
+                    ),
+                  _LeaderboardRow(
+                    rank: i + 1,
+                    entry: filtered[i],
+                    index: i,
+                    embedded: true,
+                    movement: BoardMovementService.instance.deltaFor(
+                      filtered[i].key,
+                      i + 1,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
+        ],
         if (filtered.length > lastRow) ...[
           const SizedBox(height: AppSpacing.sm),
           SquadSecondaryButton(
@@ -1052,11 +1087,15 @@ class _LeaderboardRow extends StatelessWidget {
   /// Places moved since last week. Positive is up, null is unknown.
   final int? movement;
 
+  /// True when the row sits inside the board panel instead of its own card.
+  final bool embedded;
+
   const _LeaderboardRow({
     required this.rank,
     required this.entry,
     required this.index,
     this.movement,
+    this.embedded = false,
   });
 
   @override
@@ -1075,20 +1114,14 @@ class _LeaderboardRow extends StatelessWidget {
               ? ', up $move ${move == 1 ? 'place' : 'places'} from last week'
               : ', down ${-move} ${-move == 1 ? 'place' : 'places'} from last week');
 
-    return MosaicTile(
-      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-      borderRadius: AppRadii.cardSmall,
-      elevation: isMe ? 2 : 1,
-      accent: accent,
-      selected: isMe,
-      mosaicVariant: index,
-      semanticLabel: (rank == null
-              ? 'Your place, ${entry.name}, ${entry.streak} day streak'
-              : 'Rank $rank, ${entry.name}, ${entry.streak} day streak') +
-          moveLabel,
-      onTap: () => _showMemberCard(context, rank, entry),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: LayoutBuilder(
+    final String label =
+        (rank == null
+                ? 'Your place, ${entry.name}, ${entry.streak} day streak'
+                : 'Rank $rank, ${entry.name}, ${entry.streak} day streak') +
+            moveLabel;
+    void open() => _showMemberCard(context, rank, entry);
+
+    final Widget content = LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           // Drop the level chip on tight rows and large text so nothing clips.
           final double textScale = MediaQuery.textScalerOf(
@@ -1096,7 +1129,7 @@ class _LeaderboardRow extends StatelessWidget {
           ).scale(1.0).clamp(1.0, 1.3);
           final bool showLevel =
               entry.points > 0 &&
-              constraints.maxWidth >= 290 + (textScale - 1) * 150;
+              constraints.maxWidth >= 332 + (textScale - 1) * 150;
           return Row(
         children: [
           SizedBox(
@@ -1262,7 +1295,45 @@ class _LeaderboardRow extends StatelessWidget {
             ],
           );
         },
-      ),
+    );
+
+    if (embedded) {
+      return Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: open,
+        child: TactilePressable(
+          onTap: open,
+          spec: TactileSpec.soft,
+          provideSemantics: false,
+          child: ColoredBox(
+            color: isMe
+                ? accent.withValues(alpha: 0.08)
+                : Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return MosaicTile(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      borderRadius: AppRadii.cardSmall,
+      elevation: isMe ? 2 : 1,
+      accent: accent,
+      selected: isMe,
+      mosaicVariant: index,
+      semanticLabel: label,
+      onTap: open,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: content,
     );
   }
 }

@@ -13,15 +13,18 @@ import '../services/explore_engagement_service.dart';
 import '../services/explore_interest_service.dart';
 import '../services/pulse_analytics_service.dart';
 import '../theme/app_chrome.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
-import '../utils/url_utils.dart';
 import '../widgets/explore_cards.dart';
 import '../widgets/explore_detail_route.dart';
 import '../widgets/explore_morph.dart';
+import '../widgets/champion_spotlight_dialog.dart';
 import '../widgets/explore_spotlight_banner.dart';
 import '../widgets/explore_visuals.dart';
 import '../widgets/mosaic_tile.dart';
+import '../widgets/promotion_request_sheet.dart';
 import '../widgets/squad_button.dart';
+import '../widgets/squad_sheet.dart';
 
 class _SpotlightSlot {
   final int rank;
@@ -396,13 +399,14 @@ class _DiscoveryPageState extends State<DiscoveryPage>
   }
 
   void _contactPromotions() {
-    launchSquadURL(
-      createMailtoUri(
-        recipient: ExplorePromoContactCard.contactEmail,
-        subject: 'My Squad Promotions',
-        body: 'Hi My Squad team,\n\nI want to promote this on Explore:\n\n'
-            'Title:\nCategory:\nLink:\nDetails:\n',
-      ).toString(),
+    showPromotionRequestSheet(context);
+  }
+
+  /// Opens the paid Spotlight booking form for one open rank.
+  void _openSpotlightBooking(int rank) {
+    showSquadDialog<void>(
+      context: context,
+      builder: (_) => ChampionSpotlightDialog(initialRank: rank),
     );
   }
 
@@ -611,6 +615,19 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     return cat == sel;
   }
 
+  // A listing shows only while it is active, after its optional start date
+  // and before its optional end date.
+  bool _isPromoLive(Map<String, dynamic> item) {
+    final dynamic active = item['active'] ?? true;
+    if (active == false) return false;
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final dynamic start = item['startsAt'];
+    if (start is num && start > 0 && start > now) return false;
+    final dynamic exp = item['expiresAt'];
+    if (exp is num && exp > 0 && exp < now) return false;
+    return true;
+  }
+
   bool _matchesSearch(Map<String, dynamic> item, String query) {
     if (query.isEmpty) return true;
     final String q = query.toLowerCase();
@@ -642,6 +659,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
     final bool isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final Size screen = MediaQuery.sizeOf(context);
+    final AppPalette palette = AppPaletteScope.of(context);
 
     return StreamBuilder<DatabaseEvent>(
       stream: FirebaseDatabase.instance.ref().child('promotions').onValue,
@@ -694,13 +712,11 @@ class _DiscoveryPageState extends State<DiscoveryPage>
             if (savedMode) {
               filtered = ExploreBookmarksService.instance.savedMaps
                   .where((Map<String, dynamic> item) {
-                    return _matchesSearch(item, query);
-                  })
-                  .toList();
+                return _matchesSearch(item, query);
+              }).toList();
             } else {
               filtered = items.where((item) {
-                final dynamic active = item['active'] ?? true;
-                if (active == false) return false;
+                if (!_isPromoLive(item)) return false;
                 final String cat = item['category'] as String? ?? 'all';
                 // Search covers all categories; browsing uses the tile.
                 if (!searching && !_matchesCategory(cat, _selectedCategory)) {
@@ -729,6 +745,16 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                 (_lastParsedSlots ?? const <_SpotlightSlot>[])
                     .where((_SpotlightSlot slot) => !slot.isUnbooked)
                     .toList();
+            final List<_SpotlightSlot> openSlots =
+                (_lastParsedSlots ?? const <_SpotlightSlot>[])
+                    .where((_SpotlightSlot slot) => slot.isUnbooked)
+                    .toList();
+            // Booked cards when there are any; otherwise one card to book an
+            // open spot. A booked spot never hides the Feature action.
+            final List<_SpotlightSlot> spotlightCarouselSlots =
+                bookedSlots.isNotEmpty
+                    ? bookedSlots
+                    : openSlots.take(1).toList();
 
             // One grid for every listing. Focused views (search or a
             // category) use the same grid.
@@ -742,8 +768,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
               final String rawLabel = c['label'] as String;
               final bool isAll = rawLabel.toLowerCase() == 'all';
               final int count = items.where((item) {
-                final dynamic active = item['active'] ?? true;
-                if (active == false) return false;
+                if (!_isPromoLive(item)) return false;
                 final String cat = item['category'] as String? ?? '';
                 return isAll || _matchesCategory(cat, rawLabel);
               }).length;
@@ -785,8 +810,8 @@ class _DiscoveryPageState extends State<DiscoveryPage>
             final String resultTitle = searching
                 ? 'Search results'
                 : (savedMode
-                      ? 'Saved listings'
-                      : '$_selectedCategory listings');
+                    ? 'Saved listings'
+                    : '$_selectedCategory listings');
             final String resultTrailing =
                 searching ? '${gridPromos.length} found' : 'Show all';
             final VoidCallback? resultTrailingTap =
@@ -924,7 +949,9 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                                   tile['rawLabel'] as String;
                                               final ExploreCategoryStyle style =
                                                   ExploreCategoryStyle.of(
-                                                      rawLabel);
+                                                rawLabel,
+                                                palette: palette,
+                                              );
                                               final bool selected =
                                                   _selectedCategory
                                                           .toLowerCase() ==
@@ -951,9 +978,11 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                     ),
                                   ),
                                 ],
-                                // Featured Spotlight carousel: booked slots
-                                // only, in the default unfiltered view.
-                                if (!focusedMode && bookedSlots.isNotEmpty) ...[
+                                // Featured Spotlight carousel in the default
+                                // unfiltered view. Open spots stay reachable
+                                // through the Feature action.
+                                if (!focusedMode &&
+                                    spotlightCarouselSlots.isNotEmpty) ...[
                                   SliverToBoxAdapter(
                                     child: Padding(
                                       padding: EdgeInsets.fromLTRB(
@@ -962,8 +991,20 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                         gutter,
                                         0,
                                       ),
-                                      child: const ExploreSectionHeader(
+                                      child: ExploreSectionHeader(
                                         title: 'Featured Spotlight',
+                                        trailing:
+                                            bookedSlots.isNotEmpty &&
+                                                openSlots.isNotEmpty
+                                            ? 'Feature'
+                                            : null,
+                                        onTrailingTap:
+                                            bookedSlots.isNotEmpty &&
+                                                openSlots.isNotEmpty
+                                            ? () => _openSpotlightBooking(
+                                                openSlots.first.rank,
+                                              )
+                                            : null,
                                       ),
                                     ),
                                   ),
@@ -976,21 +1017,23 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                       child: SizedBox(
                                         height: bannerHeight,
                                         child: _buildSpotlightCarousel(
-                                          bookedSlots,
+                                          spotlightCarouselSlots,
                                           dense: isLandscape,
                                         ),
                                       ),
                                     ),
                                   ),
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 10),
-                                      child: _buildPageDots(
-                                        bookedSlots.length,
-                                        _pageValue,
+                                  if (spotlightCarouselSlots.length > 1 ||
+                                      bookedSlots.isNotEmpty)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: _buildPageDots(
+                                          spotlightCarouselSlots.length,
+                                          _pageValue,
+                                        ),
                                       ),
                                     ),
-                                  ),
                                 ],
                                 // Focused results keep one calm grid. The default
                                 // view groups listings into category clusters,
@@ -1030,6 +1073,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                   else
                                     _buildPromoGrid(
                                       promos: gridPromos,
+                                      ratings: ratings,
                                       gutter: gutter,
                                       gridColumns: gridColumns,
                                       gridAspect: gridAspect,
@@ -1054,6 +1098,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                                 else
                                   ..._buildClusterSlivers(
                                     clusters: clusters,
+                                    ratings: ratings,
                                     gutter: gutter,
                                     bannerHeight: bannerHeight,
                                     dense: isLandscape,
@@ -1269,6 +1314,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   SliverPadding _buildPromoGrid({
     required List<ExplorePromo> promos,
+    required Map<String, double> ratings,
     required double gutter,
     required int gridColumns,
     required double gridAspect,
@@ -1290,6 +1336,11 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           final String base = '$keyPrefix-${promo.id}-$index';
           return ExploreGridCard(
             promo: promo,
+            rating: ratings[promo.id],
+            saved: ExploreBookmarksService.instance.isSaved(promo.id),
+            onToggleSave: () => unawaited(
+              ExploreBookmarksService.instance.toggle(promo),
+            ),
             imageKey: _keyFor(base, _imageKeys),
             titleKey: _keyFor(base, _titleKeys),
             onOpen: _openDetail,
@@ -1401,6 +1452,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   List<Widget> _buildClusterSlivers({
     required List<_ExploreCluster> clusters,
+    required Map<String, double> ratings,
     required double gutter,
     required double bannerHeight,
     required bool dense,
@@ -1412,7 +1464,10 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
     for (int i = 0; i < clusters.length; i++) {
       final _ExploreCluster cluster = clusters[i];
-      final ExploreCategoryStyle style = ExploreCategoryStyle.of(cluster.key);
+      final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+        cluster.key,
+        palette: AppPaletteScope.of(context),
+      );
       final bool hasCarousel = cluster.topPicks.isNotEmpty;
 
       slivers.add(
@@ -1445,6 +1500,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         slivers.add(
           _buildPromoGrid(
             promos: cluster.rest,
+            ratings: ratings,
             gutter: gutter,
             gridColumns: gridColumns,
             gridAspect: gridAspect,
@@ -1658,6 +1714,10 @@ class _DiscoveryPageState extends State<DiscoveryPage>
                     promo: slot.promo,
                     dense: dense,
                     rank: slot.rank,
+                    isUnbooked: slot.isUnbooked,
+                    onTapUnbooked: slot.isUnbooked
+                        ? () => _openSpotlightBooking(slot.rank)
+                        : null,
                     imageKey: _keyFor(base, _imageKeys),
                     titleKey: _keyFor(base, _titleKeys),
                     onOpen: _openDetail,

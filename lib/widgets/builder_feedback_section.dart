@@ -425,7 +425,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
   }
 
   Future<void> _confirmDelete(BuilderFeedback item) async {
-    final bool? remove = await showDialog<bool>(
+    final bool? remove = await showSquadDialog<bool>(
       context: context,
       builder: (dialogContext) {
         final TextTheme textTheme = Theme.of(dialogContext).textTheme;

@@ -28,4 +28,8 @@ class AppChrome {
     lastReselectedTab = index;
     tabReselectTick.value = tabReselectTick.value + 1;
   }
+
+  /// The tab that is open now. The Me card listens to this to play its entry
+  /// animation when the user opens the Me tab.
+  static final ValueNotifier<int> currentTab = ValueNotifier<int>(0);
 }

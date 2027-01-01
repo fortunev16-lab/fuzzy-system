@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/explore_promo.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import 'explore_morph.dart';
@@ -41,7 +42,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
     this.subtitleOverride,
   });
 
-  static const double cornerRadius = 24;
+  static const double cornerRadius = 20;
 
   static const TextStyle titleStyle = TextStyle(
     fontFamily: AppFonts.display,
@@ -58,7 +59,11 @@ class ExploreSpotlightBanner extends StatelessWidget {
       return _buildUnbookedCard(context);
     }
 
-    final ExploreCategoryStyle style = ExploreCategoryStyle.of(promo.category);
+    final AppPalette palette = AppPaletteScope.of(context);
+    final ExploreCategoryStyle style = ExploreCategoryStyle.of(
+      promo.category,
+      palette: palette,
+    );
     final String badge = badgeLabel ?? _getBadgeLabel();
     final String subtitle = subtitleOverride ??
         (promo.isPromote
@@ -83,12 +88,12 @@ class ExploreSpotlightBanner extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(cornerRadius),
           border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
           boxShadow: AppElevation.level2,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(cornerRadius),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -102,7 +107,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
               Positioned.fill(
                 child: GlassMosaicOverlay(
                   rightSideOnly: true,
-                  opacityMultiplier: 0.5,
+                  opacityMultiplier: 0.24,
                   primaryTint: style.accent,
                 ),
               ),
@@ -170,7 +175,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                       AppRadii.pill,
                                     ),
                                     border: Border.all(
-                                      color: AppColors.cyanAccent.withValues(
+                                      color: palette.accent.withValues(
                                         alpha: 0.55,
                                       ),
                                     ),
@@ -181,8 +186,8 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontFamily: AppFonts.body,
-                                      color: AppColors.cyanAccent,
-                                      fontSize: 10.5,
+                                      color: palette.accent,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 1.1,
                                     ),
@@ -240,7 +245,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                         AppRadii.pill,
                                       ),
                                       border: Border.all(
-                                        color: AppColors.cyanAccent.withValues(
+                                        color: palette.accent.withValues(
                                           alpha: 0.70,
                                         ),
                                       ),
@@ -252,7 +257,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                           'Open',
                                           style: TextStyle(
                                             fontFamily: AppFonts.body,
-                                            color: AppColors.cyanAccent,
+                                            color: palette.accent,
                                             fontSize: dense ? 12 : 12.5,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -260,7 +265,7 @@ class ExploreSpotlightBanner extends StatelessWidget {
                                         const SizedBox(width: 6),
                                         Icon(
                                           Icons.arrow_forward_rounded,
-                                          color: AppColors.cyanAccent,
+                                          color: palette.accent,
                                           size: dense ? 14 : 15,
                                         ),
                                       ],
@@ -298,10 +303,11 @@ class ExploreSpotlightBanner extends StatelessWidget {
     const String desc =
         'Feature your project at the top of Explore! Reach thousands of active members.';
 
+    final AppPalette palette = AppPaletteScope.of(context);
     return MosaicTile(
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderRadius: 24,
-      accent: AppColors.goldAccent,
+      borderRadius: cornerRadius,
+      accent: palette.accent,
       elevation: 2,
       rightSideOnly: true,
       mosaicOpacity: 0.6,
@@ -315,18 +321,18 @@ class ExploreSpotlightBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.goldAccent.withValues(alpha: 0.16),
+              color: palette.accent.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(
-                color: AppColors.goldAccent.withValues(alpha: 0.60),
+                color: palette.accent.withValues(alpha: 0.60),
               ),
             ),
             child: Text(
               badge,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppFonts.body,
-                color: AppColors.goldAccent,
-                fontSize: 10.5,
+                color: palette.accent,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.1,
               ),
@@ -356,7 +362,14 @@ class ExploreSpotlightBanner extends StatelessWidget {
             height: dense ? 34 : 38,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              gradient: AppColors.goldGradient,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(palette.accent, Colors.white, 0.25)!,
+                  palette.glowTop,
+                ],
+              ),
               borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
             child: const Row(
@@ -404,10 +417,11 @@ class ExplorePromoContactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette palette = AppPaletteScope.of(context);
     return MosaicTile(
       padding: const EdgeInsets.all(AppSpacing.md),
-      borderRadius: 24,
-      accent: AppColors.cyanAccent,
+      borderRadius: ExploreSpotlightBanner.cornerRadius,
+      accent: palette.accent,
       elevation: 2,
       rightSideOnly: true,
       mosaicOpacity: 0.6,
@@ -420,18 +434,18 @@ class ExplorePromoContactCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.cyanAccent.withValues(alpha: 0.16),
+              color: palette.accent.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(
-                color: AppColors.cyanAccent.withValues(alpha: 0.60),
+                color: palette.accent.withValues(alpha: 0.60),
               ),
             ),
             child: Text(
               'FREE PROMOTIONS',
               style: TextStyle(
                 fontFamily: AppFonts.body,
-                color: AppColors.cyanAccent,
-                fontSize: 10.5,
+                color: palette.accent,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.1,
               ),

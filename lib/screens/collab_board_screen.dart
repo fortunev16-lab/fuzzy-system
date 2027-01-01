@@ -161,7 +161,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
   Future<void> _openCompose() async {
     if (_uid == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    final _NewCollabPost? draft = await showDialog<_NewCollabPost>(
+    final _NewCollabPost? draft = await showSquadDialog<_NewCollabPost>(
       context: context,
       builder: (_) => const _CollabComposeDialog(),
     );

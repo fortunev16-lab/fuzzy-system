@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/pulse_analytics_service.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../utils/display_text.dart';
@@ -11,6 +12,7 @@ import 'glass_mosaic_texture.dart';
 import 'mosaic_tile.dart';
 import 'skeleton.dart';
 import 'squad_button.dart';
+import 'squad_sheet.dart';
 
 enum _ProjectLinkType { music, app, social, web }
 
@@ -77,10 +79,17 @@ const _RankPalette _palette3 = _RankPalette(
   mosaicTheme: GlassMosaicTheme.goldAmber,
 );
 
-_RankPalette _paletteFor(int rank) {
-  if (rank == 1) return _palette1;
-  if (rank == 2) return _palette2;
-  return _palette3;
+_RankPalette _paletteFor(int rank, AppPalette theme) {
+  final _RankPalette base =
+      rank == 1 ? _palette1 : (rank == 2 ? _palette2 : _palette3);
+  return _RankPalette(
+    gradientStart: Color.lerp(base.gradientStart, theme.background[0], 0.45)!,
+    gradientEnd: Color.lerp(base.gradientEnd, theme.background[2], 0.55)!,
+    borderColor: Color.lerp(base.borderColor, theme.accent, 0.4)!,
+    rankTextColor: Color.lerp(base.rankTextColor, theme.accent, 0.35)!,
+    glowColor: theme.glowTop,
+    mosaicTheme: base.mosaicTheme,
+  );
 }
 
 class HomeSpotlightCard extends StatefulWidget {
@@ -126,6 +135,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final AppPalette theme = AppPaletteScope.of(context);
     return StreamBuilder<DatabaseEvent>(
       stream: _spotlightStream,
       builder: (context, snapshot) {
@@ -168,6 +178,10 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
           for (int r = 1; r <= 3; r++)
             if (effectiveSpotlights[r] != null) r,
         ];
+        final List<int> openRanks = <int>[
+          for (int r = 1; r <= 3; r++)
+            if (effectiveSpotlights[r] == null) r,
+        ];
 
         if (isWaitingWithoutCache) {
           return SizedBox(height: 236, child: _buildLoadingSkeletonCard(1));
@@ -175,7 +189,7 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
 
         // Never show empty paid slots on the Hub. If no slot is booked today,
         // show one quiet link to book a slot instead of a sales card.
-        if (bookedRanks.isEmpty) return _buildFeatureLink();
+        if (bookedRanks.isEmpty) return _buildFeatureLink(openRanks: openRanks);
 
         final int current = _currentPage.clamp(0, bookedRanks.length - 1);
         // The card grows with large system text so its content never
@@ -211,7 +225,10 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(bookedRanks.length, (index) {
                   final bool isActive = current == index;
-                  final _RankPalette palette = _paletteFor(bookedRanks[index]);
+                  final _RankPalette palette = _paletteFor(
+                    bookedRanks[index],
+                    theme,
+                  );
                   return AnimatedContainer(
                     duration: AppMotion.reduceMotion(context)
                         ? Duration.zero
@@ -230,6 +247,9 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                 }),
               ),
             ],
+            const SizedBox(height: 10),
+            // A booked spot never hides the booking link for the open spots.
+            _buildFeatureLink(openRanks: openRanks),
           ],
         ));
       },
@@ -249,7 +269,24 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
     );
   }
 
-  Widget _buildFeatureLink() {
+  Widget _buildFeatureLink({List<int> openRanks = const <int>[1, 2, 3]}) {
+    final bool anyOpen = openRanks.isNotEmpty;
+    final String title;
+    final String subtitle;
+    if (!anyOpen) {
+      title = 'All 3 spotlight spots are booked today';
+      subtitle = 'New spots open every day.';
+    } else if (openRanks.length == 1) {
+      title = 'Spotlight #${openRanks.first} is open';
+      subtitle = 'Feature your project on the Hub for 24 hours.';
+    } else if (openRanks.length == 3) {
+      title = 'No spotlight is booked today';
+      subtitle = 'Feature your project on the Hub for 24 hours.';
+    } else {
+      title = 'Spotlights #${openRanks[0]} & #${openRanks[1]} are open';
+      subtitle = 'Feature your project on the Hub for 24 hours.';
+    }
+
     return MosaicTile(
       borderRadius: AppRadii.card,
       elevation: 1,
@@ -270,31 +307,33 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
                 color: AppColors.goldAccent.withValues(alpha: 0.26),
               ),
             ),
-            child: const Icon(
-              Icons.workspace_premium_rounded,
+            child: Icon(
+              anyOpen
+                  ? Icons.workspace_premium_rounded
+                  : Icons.hourglass_bottom_rounded,
               color: AppColors.goldAccent,
               size: 20,
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'No spotlight is booked today',
-                  style: TextStyle(
+                  title,
+                  style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontFamily: AppFonts.display,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Feature your project on the Hub for 24 hours.',
-                  style: TextStyle(
+                  subtitle,
+                  style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 11.8,
                     height: 1.34,
@@ -303,23 +342,29 @@ class _HomeSpotlightCardState extends State<HomeSpotlightCard>
               ],
             ),
           ),
-          const SizedBox(width: 4),
-          TextButton(
-            onPressed: () {
-              showDialog<void>(
-                context: context,
-                builder: (_) => const ChampionSpotlightDialog(initialRank: 1),
-              );
-            },
-            child: const Text('Feature'),
-          ),
+          if (anyOpen) ...[
+            const SizedBox(width: 4),
+            TextButton(
+              onPressed: () {
+                showSquadDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      ChampionSpotlightDialog(initialRank: openRanks.first),
+                );
+              },
+              child: const Text('Feature'),
+            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildLoadingSkeletonCard(int rank) {
-    final _RankPalette palette = _paletteFor(rank);
+    final _RankPalette palette = _paletteFor(
+      rank,
+      AppPaletteScope.of(context),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -549,7 +594,7 @@ class ChampionSpotlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = _paletteFor(rank);
+    final palette = _paletteFor(rank, AppPaletteScope.of(context));
 
     final String extractedName = PulseAnalyticsService.extractNickname(data);
     final String winnerHandle = extractedName.isUsable
@@ -656,7 +701,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontFamily: AppFonts.body,
                                     color: palette.rankTextColor,
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1.0,
                                   ),
@@ -683,7 +728,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                           '${countryFlagBuilder(country)} $country',
                           style: TextStyle(
                             color: palette.rankTextColor,
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -721,7 +766,7 @@ class ChampionSpotlightCard extends StatelessWidget {
                                   projectCategory!,
                                   style: TextStyle(
                                     color: palette.rankTextColor,
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
